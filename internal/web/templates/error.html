@@ -1,0 +1,9 @@
+{{define "main"}}<main id="main" class="container">{{with .D}}
+<div class="error-page">
+  <p class="code">{{.Status}}</p>
+  <h1>{{.Heading}}</h1>
+  <p>{{.Text}}</p>
+  {{if .UpstreamHref}}<p><a href="{{.UpstreamHref}}" rel="noreferrer">Look for it on {{.UpstreamName}}</a></p>{{end}}
+  <p><a href="{{$.Base}}/packages">All packages</a></p>
+</div>
+{{end}}</main>{{end}}

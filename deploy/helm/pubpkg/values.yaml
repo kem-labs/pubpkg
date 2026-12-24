@@ -1,0 +1,98 @@
+# Values for the pubpkg chart.
+
+image:
+  repository: ghcr.io/kem-labs/pubpkg
+  # Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# More than one replica needs PostgreSQL and S3 storage: SQLite and a volume
+# belong to one pod. The chart refuses other combinations.
+replicaCount: 1
+
+# The address people and clients use, such as https://pub.example.com.
+# Required: links, upload URLs and sign-in redirects are built from it.
+publicURL: ""
+
+# The configuration file (see pubpkg.example.yaml). Keep secrets out of it:
+# put them in the secret named by existingSecret.
+config: {}
+#  auth:
+#    read: private
+#  upstream:
+#    mode: proxy
+#    deny: ["acme_*"]
+
+# Plain PUBPKG_* settings, as a map.
+env: {}
+#  PUBPKG_LOG_LEVEL: debug
+
+# A secret you create whose keys are PUBPKG_* variables, for everything that
+# must not be in values: PUBPKG_DATABASE_URL,
+# PUBPKG_STORAGE_S3_SECRET_ACCESS_KEY, PUBPKG_AUTH_OIDC_CLIENT_SECRET, ...
+existingSecret: ""
+
+database:
+  # sqlite or postgres. With postgres, put PUBPKG_DATABASE_URL in
+  # existingSecret.
+  driver: sqlite
+
+storage:
+  # fs or s3.
+  driver: fs
+  s3:
+    endpoint: ""
+    region: us-east-1
+    bucket: ""
+    prefix: ""
+    pathStyle: false
+    signedURLs: false
+    # The keys go in existingSecret, as PUBPKG_STORAGE_S3_ACCESS_KEY_ID and
+    # PUBPKG_STORAGE_S3_SECRET_ACCESS_KEY.
+
+# The volume for the SQLite database and for fs storage. Not used when the
+# database is postgres and storage is s3.
+persistence:
+  size: 20Gi
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  # Use a claim you made instead of creating one.
+  existingClaim: ""
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  #  nginx.ingress.kubernetes.io/proxy-body-size: 100m
+  host: ""
+  tls:
+    enabled: false
+    secretName: ""
+
+# The addresses of the ingress controller's pods, so that pubpkg takes the
+# client's address from their headers (for the audit log and rate limits).
+trustedProxies: []
+#  - 10.0.0.0/8
+
+metrics:
+  enabled: true
+  port: 9090
+  # Needs the Prometheus Operator.
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+
+resources: {}
+#  requests: {cpu: 100m, memory: 128Mi}
+#  limits: {memory: 512Mi}
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

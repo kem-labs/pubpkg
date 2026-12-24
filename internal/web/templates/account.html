@@ -1,0 +1,104 @@
+{{define "main"}}<main id="main" class="container">
+<h1 class="page-title">Your account</h1>
+{{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{end}}
+{{if .Notice}}<div class="notice" role="status">{{.Notice}}</div>{{end}}
+
+{{if .NewToken}}<section class="card">
+  <h2>Your new token “{{.NewToken.Name}}”</h2>
+  <p><strong>Copy it now.</strong> It is not stored and cannot be shown again.</p>
+  <pre class="secret">{{.NewToken.Secret}}</pre>
+  <p>Give it to <code>dart pub</code> or <code>flutter pub</code> with this command, which asks for the token:</p>
+  <pre>dart pub token add {{.Base}}</pre>
+  <p class="muted">On a build server, put the token in an environment variable instead, here called <code>PUBPKG_TOKEN</code>:</p>
+  <pre>dart pub token add {{.Base}} --env-var PUBPKG_TOKEN</pre>
+</section>{{end}}
+
+<section class="card">
+  <h2>Tokens</h2>
+  {{if .Tokens}}<div class="scroll"><table class="data">
+    <thead><tr><th>Name</th><th>Scope</th><th>Packages</th><th>Created</th><th>Expires</th><th>Last used</th><th></th></tr></thead>
+    <tbody>{{range .Tokens}}<tr>
+      <td>{{.Name}}</td>
+      <td><span class="tag">{{.Scope}}</span></td>
+      <td>{{if .Packages}}<code>{{.Packages}}</code>{{else}}<span class="muted">all</span>{{end}}</td>
+      <td>{{date .CreatedAt}}</td>
+      <td>{{if .ExpiresAt.IsZero}}<span class="muted">never</span>{{else}}{{date .ExpiresAt}}{{end}}</td>
+      <td>{{if .LastUsedAt.IsZero}}<span class="muted">never</span>{{else}}{{date .LastUsedAt}}{{end}}</td>
+      <td><form method="post" action="{{$.Base}}/account/tokens/{{.ID}}/revoke">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <button class="button danger small" type="submit" aria-label="Revoke token {{.Name}}">Revoke</button>
+      </form></td>
+    </tr>{{end}}</tbody>
+  </table></div>{{else}}<p class="muted">You have no tokens. Create one to install or publish packages.</p>{{end}}
+</section>
+
+<section class="card">
+  <h2>Create a token</h2>
+  <form method="post" action="{{.Base}}/account/tokens">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="row">
+      <div class="field">
+        <label for="name">Name <span class="hint">what it is for</span></label>
+        <input id="name" name="name" type="text" maxlength="100" placeholder="laptop" required>
+      </div>
+      <div class="field">
+        <label for="scope">Scope</label>
+        <select id="scope" name="scope">
+          <option value="read">read: install packages</option>
+          <option value="publish">publish: install and publish</option>
+          <option value="admin">admin: also manage access</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="packages">Packages <span class="hint">optional</span></label>
+        <input id="packages" name="packages" type="text" maxlength="64" placeholder="all, or a pattern such as acme_*">
+      </div>
+      <div class="field">
+        <label for="expires_in">Expires</label>
+        <select id="expires_in" name="expires_in">
+          {{range .Expiries}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+      </div>
+    </div>
+    <div class="actions"><button class="button" type="submit">Create token</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Access</h2>
+  <dl class="facts">
+    <dt>Role</dt><dd>{{if eq .User.Role "admin"}}Administrator: full access to every package{{else}}Member{{end}}</dd>
+    <dt>Groups</dt><dd>{{if .Account.Groups}}{{range $i, $g := .Account.Groups}}{{if $i}}, {{end}}{{$g}}{{end}}{{else}}<span class="muted">none</span>{{end}}</dd>
+  </dl>
+  {{if .Account.Grants}}<div class="scroll"><table class="data">
+    <thead><tr><th>Packages</th><th>Access</th><th>Through</th></tr></thead>
+    <tbody>{{range .Account.Grants}}<tr>
+      <td><code>{{.Pattern}}</code></td>
+      <td><span class="tag">{{.Level}}</span></td>
+      <td>{{if .Group}}group {{.Group}}{{else}}you{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>{{end}}
+  <p class="muted">Access to a package is managed on the package's <em>Admin</em> tab by its administrators{{if eq .User.Role "admin"}}, and for the whole server on the <a href="{{.Base}}/admin/access">administration pages</a>{{end}}.</p>
+</section>
+
+{{if .CanChangePassword}}<section class="card">
+  <h2>Change password</h2>
+  <form method="post" action="{{.Base}}/account/password">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="username" value="{{.User.Email}}" autocomplete="username">
+    <div class="row">
+      <div class="field">
+        <label for="current_password">Current password</label>
+        <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="field">
+        <label for="new_password">New password <span class="hint">at least 10 characters</span></label>
+        <input id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="10" required>
+      </div>
+    </div>
+    <div class="actions"><button class="button" type="submit">Change password</button></div>
+  </form>
+</section>{{end}}
+</main>{{end}}

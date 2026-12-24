@@ -1,0 +1,20 @@
+{{- if and (include "pubpkg.needsVolume" .) (not .Values.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "pubpkg.fullname" . }}
+  labels:
+    {{- include "pubpkg.labels" . | nindent 4 }}
+  annotations:
+    # Uninstalling the chart must not delete the packages.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    {{- toYaml .Values.persistence.accessModes | nindent 4 }}
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size }}
+{{- end }}

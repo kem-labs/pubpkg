@@ -1,0 +1,48 @@
+{{define "main"}}<main id="main" class="container markdown-body">
+<h1 class="page-title">Help</h1>
+
+<h2 id="use">Using packages from this server</h2>
+{{if .D.NeedsToken}}<p>This server only gives packages to people it knows. Create a token on your <a href="{{.Base}}/account">account page</a>, then run this once per computer; it asks for the token:</p>
+<pre><code>dart pub token add {{.Base}}</code></pre>{{end}}
+<p>To depend on a package, name this server as its source in your <code>pubspec.yaml</code>:</p>
+<pre><code>dependencies:
+  some_package:
+    hosted: {{.Base}}
+    version: ^1.0.0</code></pre>
+<p>or let the tool write that for you:</p>
+<pre><code>dart pub add some_package --hosted-url {{.Base}}</code></pre>
+<p>Every package page has these lines ready to copy on its <em>Installing</em> tab.</p>
+
+<h2 id="publish">Publishing a package</h2>
+<p>Point the package at this server in its <code>pubspec.yaml</code> and publish as usual. You need a token of the <code>publish</code> scope.</p>
+<pre><code>publish_to: {{.Base}}</code></pre>
+<pre><code>dart pub publish</code></pre>
+<p>Whoever publishes a package first becomes its administrator and can give others access on the package's <em>Admin</em> tab.</p>
+
+<h2 id="search">Searching</h2>
+<p>Every word you type must be found in a package's name, its description or its README. A word matches from its start, so <code>auth</code> finds <code>authentication</code>. Words of the form <code>kind:value</code> narrow the search instead:</p>
+<table>
+  <thead><tr><th>Word</th><th>Finds packages that</th></tr></thead>
+  <tbody>
+    <tr><td><code>sdk:dart</code>, <code>sdk:flutter</code></td><td>work with that SDK. A package that needs Flutter is not listed under Dart.</td></tr>
+    <tr><td><code>platform:android</code>, <code>ios</code>, <code>linux</code>, <code>macos</code>, <code>web</code>, <code>windows</code></td><td>support that platform.</td></tr>
+    <tr><td><code>topic:network</code></td><td>list that topic in their pubspec.</td></tr>
+    <tr><td><code>dependency:http</code></td><td>depend on that package directly.</td></tr>
+    <tr><td><code>license:mit</code></td><td>carry that license.</td></tr>
+    <tr><td><code>uploader:someone@example.com</code></td><td>have a version that this person published.</td></tr>
+    <tr><td><code>is:plugin</code></td><td>are Flutter plugins.</td></tr>
+  </tbody>
+</table>
+<p>With the default ranking a package whose name is exactly what you typed comes first, then names that start with it, then the best matches in descriptions and READMEs.</p>
+
+<h2 id="tags">How platforms are worked out</h2>
+<p>A package's platforms are what its pubspec declares under <code>platforms:</code>. Without that, a Flutter plugin supports the platforms it implements, any other Flutter package supports them all, and a Dart package is judged by the <code>dart:</code> libraries it imports: one that imports <code>dart:io</code> is not listed for the web, and one that imports <code>dart:html</code> is listed for the web only. Declare <code>platforms:</code> in the pubspec if the result is wrong.</p>
+
+<h2 id="numbers">The numbers beside a package</h2>
+<p><strong>Versions</strong> counts every published version. <strong>Downloads</strong> counts how often archives of the package were downloaded from this server in the past 30 days; a tool that already has a version in its cache does not download it again.</p>
+
+<h2 id="badges">Badges</h2>
+<p>A README can show a package's latest version and its downloads:</p>
+<pre><code>![version]({{.Base}}/badge/v/some_package)
+![downloads]({{.Base}}/badge/d/some_package)</code></pre>
+</main>{{end}}

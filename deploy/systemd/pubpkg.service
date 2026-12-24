@@ -1,0 +1,59 @@
+# pubpkg as a systemd service.
+#
+#   sudo install -m 0755 pubpkg /usr/local/bin/pubpkg
+#   sudo useradd --system --home-dir /var/lib/pubpkg --shell /usr/sbin/nologin pubpkg
+#   sudo install -d -m 0750 -o root -g pubpkg /etc/pubpkg
+#   sudo install -m 0640 -o root -g pubpkg pubpkg.example.yaml /etc/pubpkg/pubpkg.yaml
+#   sudo install -m 0644 deploy/systemd/pubpkg.service /etc/systemd/system/pubpkg.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now pubpkg
+#
+# Commands that manage the server need the same settings and user:
+#
+#   sudo -u pubpkg PUBPKG_CONFIG=/etc/pubpkg/pubpkg.yaml pubpkg user list
+[Unit]
+Description=pubpkg, a private repository for Dart and Flutter packages
+Documentation=https://github.com/kem-labs/pubpkg
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=pubpkg
+Group=pubpkg
+ExecStart=/usr/local/bin/pubpkg serve
+Environment=PUBPKG_CONFIG=/etc/pubpkg/pubpkg.yaml
+Environment=PUBPKG_DATABASE_PATH=/var/lib/pubpkg/pubpkg.db
+Environment=PUBPKG_STORAGE_PATH=/var/lib/pubpkg/blobs
+# Secrets that should not be in the configuration file, as PUBPKG_* lines.
+EnvironmentFile=-/etc/pubpkg/pubpkg.env
+# systemd creates /var/lib/pubpkg, owned by the service's user.
+StateDirectory=pubpkg
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/pubpkg
+Restart=on-failure
+RestartSec=5
+# The server finishes requests in progress before it stops.
+TimeoutStopSec=45
+LimitNOFILE=65536
+
+# The service needs the network and its own directory, and nothing else.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

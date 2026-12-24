@@ -1,0 +1,44 @@
+{{define "main"}}<main id="main" class="container">
+<h1 class="page-title">Sign in a command-line tool</h1>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+{{with .D}}{{if .Done}}
+<section class="card">
+  <p>You can close this page.</p>
+  <p><a href="{{$.Base}}/account">Your account and tokens</a></p>
+</section>
+{{else if .Code}}
+<section class="card">
+  <h2>Code <code>{{.Code}}</code></h2>
+  <p>A <code>pubpkg login</code> command{{if .Client}} running at <strong>{{.Client}}</strong>{{end}} asks for a token that acts as <strong>{{$.User.Email}}</strong>.</p>
+  <p><strong>Approve only if you started that command yourself just now</strong> and it shows this code. If someone sent you this link, deny it.</p>
+  <form method="post" action="{{$.Base}}/device">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <input type="hidden" name="code" value="{{.Code}}">
+    <div class="field">
+      <label for="scope">The token may</label>
+      <select id="scope" name="scope">
+        <option value="read">read: install packages</option>
+        <option value="publish">publish: install and publish</option>
+      </select>
+    </div>
+    <div class="actions">
+      <button class="button" type="submit" name="decision" value="approve">Approve</button>
+      <button class="button danger" type="submit" name="decision" value="deny">Deny</button>
+    </div>
+  </form>
+  <p class="muted">The token appears on your account page, where you can revoke it. It expires after {{.Lifetime}}.</p>
+</section>
+{{else}}
+<section class="card">
+  <p>Run <code>pubpkg login --server {{$.Base}}</code> on the computer you want to set up. It shows a code; enter it here.</p>
+  <form method="get" action="{{$.Base}}/device">
+    <div class="field">
+      <label for="code">Code</label>
+      <input id="code" name="code" type="text" maxlength="20" placeholder="BCDF-GHJK" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    </div>
+    <div class="actions"><button class="button" type="submit">Continue</button></div>
+  </form>
+</section>
+{{end}}{{end}}
+</main>{{end}}

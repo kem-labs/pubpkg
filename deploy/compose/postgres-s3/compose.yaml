@@ -1,0 +1,82 @@
+# pubpkg with PostgreSQL and S3-compatible storage (MinIO here), the setup for
+# running more than one pubpkg process. Copy .env.example to .env, change
+# every password in it, then:
+#
+#   docker compose up -d
+#   docker compose exec pubpkg pubpkg user create --email you@example.com --role admin --password-stdin
+#
+# In production, replace the postgres and minio services with the database
+# and object storage you already run and back up.
+services:
+  pubpkg:
+    build: ../../..
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bucket:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      PUBPKG_SERVER_PUBLIC_URL: ${PUBPKG_SERVER_PUBLIC_URL:-http://localhost:4000}
+      PUBPKG_DATABASE_DRIVER: postgres
+      PUBPKG_DATABASE_URL: postgres://pubpkg:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/pubpkg?sslmode=disable
+      PUBPKG_STORAGE_DRIVER: s3
+      PUBPKG_STORAGE_S3_ENDPOINT: http://minio:9000
+      PUBPKG_STORAGE_S3_BUCKET: pubpkg
+      PUBPKG_STORAGE_S3_PATH_STYLE: "true"
+      PUBPKG_STORAGE_S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      PUBPKG_STORAGE_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+      # Signed URLs send clients straight to storage. They need an address
+      # for it that clients can reach, so they are off here; see
+      # docs/storage.md.
+      PUBPKG_STORAGE_S3_SIGNED_URLS: "false"
+      PUBPKG_METRICS_ADDR: ":9090"
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pubpkg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: pubpkg
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pubpkg -d pubpkg"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  minio:
+    image: minio/minio
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes:
+      - minio:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Creates the bucket once, then exits.
+  bucket:
+    image: minio/mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" && mc mb --ignore-existing local/pubpkg
+
+volumes:
+  postgres:
+  minio:

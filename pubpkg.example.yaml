@@ -1,0 +1,292 @@
+# Example pubpkg configuration. Every value shown is the default, so an empty
+# file behaves the same as this one.
+#
+# Use it with:   pubpkg serve --config pubpkg.yaml
+# Each setting can also be given as an environment variable, named after its
+# path here: server.public_url is PUBPKG_SERVER_PUBLIC_URL, and so on.
+# Environment variables override this file; command-line flags override both.
+
+server:
+  # Address to listen on, as host:port. ":4000" listens on every interface.
+  addr: ":4000"
+
+  # The URL clients use to reach the server, including any path prefix when
+  # it sits behind a reverse proxy, for example
+  # "https://pub.example.com" or "https://example.com/pubpkg".
+  # It must start with http:// or https://. Leave empty to derive it from each
+  # request.
+  public_url: ""
+
+  # IP addresses and CIDR ranges of reverse proxies whose forwarding headers
+  # are trusted, for example ["10.0.0.0/8", "192.168.1.10"].
+  trusted_proxies: []
+
+  # How long in-flight requests get to finish when the server stops.
+  shutdown_timeout: 30s
+
+  # How many requests one client address may make. 0 turns the limit off.
+  # With several pubpkg processes each one counts for itself.
+  rate_limit:
+    requests_per_minute: 0
+    # How many requests may come at once before the rate applies.
+    # 0 means a tenth of requests_per_minute, and at least 10.
+    burst: 0
+
+log:
+  # debug, info, warn or error.
+  level: info
+  # json or text.
+  format: json
+
+database:
+  # "sqlite" keeps everything in one file and needs nothing else.
+  # "postgres" is for several pubpkg processes behind a load balancer.
+  driver: sqlite
+  # The SQLite database file. Its directory is created if needed.
+  path: data/pubpkg.db
+  # The PostgreSQL connection string, for example
+  # postgres://pubpkg:secret@db.internal:5432/pubpkg?sslmode=require
+  # Prefer PUBPKG_DATABASE_URL to writing the password in this file.
+  url: ""
+  # The most connections kept open to PostgreSQL.
+  max_open_conns: 20
+
+storage:
+  # "fs" is a local directory; "s3" an S3-compatible bucket (Amazon S3,
+  # MinIO, Ceph, Cloudflare R2, ...).
+  driver: fs
+  # Where package archives are kept with "fs". Created if needed.
+  path: data/blobs
+  s3:
+    # The service's address, such as http://minio:9000. Empty: Amazon S3.
+    endpoint: ""
+    region: us-east-1
+    bucket: ""
+    # Put before every object's key, to share a bucket.
+    prefix: ""
+    # Leave both empty to use the environment's credentials, as the AWS
+    # tools do: AWS_ACCESS_KEY_ID, ~/.aws/credentials, or the role of the
+    # instance or pod.
+    access_key_id: ""
+    secret_access_key: ""
+    # Address the bucket as a path. MinIO and most self-hosted stores need it.
+    path_style: false
+    # Send clients straight to the bucket for downloads, with a URL that
+    # works for signed_url_ttl, instead of passing the bytes through pubpkg.
+    signed_urls: false
+    signed_url_ttl: 15m
+    # Where clients reach the bucket, when that differs from endpoint.
+    public_endpoint: ""
+
+auth:
+  # Who may read packages.
+  #   public:     anyone who can reach the server.
+  #   private:    anyone with a token.
+  #   restricted: only people given access to the package (and its owner).
+  # Publishing always requires a token.
+  read: private
+
+  # Who may publish a package name that does not exist yet.
+  #   members: every user. Whoever publishes it first administers it.
+  #   granted: only users given publish access to that name, usually with a
+  #            pattern such as "acme_*".
+  # Publishing a new version of an existing package always needs publish
+  # access to that package.
+  create_packages: members
+
+  # Let people sign in to the web pages with a password. Accounts are created
+  # with "pubpkg user create". Turn it off to allow only the identity provider.
+  local_login: true
+
+  # How long a browser stays signed in.
+  session_lifetime: 168h
+
+  # The longest a new token may be valid, for example 2160h (90 days).
+  # 0s lets users create tokens that never expire.
+  max_token_lifetime: 0s
+
+  # People who are made administrators when they sign in. Use it to name the
+  # first administrator when everyone signs in through the identity provider.
+  admin_emails: []
+
+  # Sign in through an identity provider that speaks OpenID Connect (Keycloak,
+  # Okta, Microsoft Entra ID, Google, Authentik, Dex, GitLab, ...). It is on
+  # when "issuer" is set. Register this redirect address at the provider:
+  #   <public_url>/auth/oidc/callback
+  oidc:
+    # The provider's issuer address, exactly as its discovery document gives it.
+    issuer: ""
+    client_id: ""
+    # Prefer the PUBPKG_AUTH_OIDC_CLIENT_SECRET environment variable.
+    client_secret: ""
+    # What the sign-in button calls the provider: "Sign in with <name>".
+    name: single sign-on
+    # Scopes to request besides "openid". Some providers need "groups" here
+    # before they send the groups claim.
+    scopes: [email, profile]
+    # If not empty, only addresses of these domains may sign in.
+    allowed_domains: []
+    # The claim that lists a user's groups.
+    groups_claim: groups
+    # If not empty, only members of one of these groups may sign in.
+    allowed_groups: []
+    # If not empty, members of one of these groups are administrators, and
+    # other users who came from the provider are not.
+    admin_groups: []
+    # Put each user in the pubpkg groups that are named like their groups at
+    # the provider, at every sign-in. Groups are not created automatically.
+    sync_groups: false
+
+upstream:
+  # What to do when a client asks for a package that is not hosted here.
+  #   proxy:    fetch it from the upstream repository below, keep a copy and
+  #             serve it from here. Clients can then use this server for
+  #             everything (PUB_HOSTED_URL), and builds keep working when
+  #             upstream is away. See docs/upstream.md.
+  #   off:      answer "not found". This server never contacts upstream.
+  #   redirect: redirect the client to the upstream repository. Not
+  #             recommended: the client then needs to reach upstream itself.
+  mode: proxy
+  # The upstream repository.
+  url: https://pub.dev
+  # How long a package's list of versions is served before upstream is asked
+  # whether it changed. A new version upstream shows up after at most this
+  # long. Archives never change and are kept until removed.
+  cache_ttl: 10m
+  # Never contact upstream: serve only what was fetched before or copied in
+  # with "pubpkg mirror". For networks without a connection to upstream.
+  offline: false
+  # Package name patterns, with * for any run of characters. A package that
+  # matches "deny" is never served from upstream; put the prefix of your own
+  # packages here, for example ["acme_*"], so that a private name can never
+  # be answered by a public package. If "allow" is not empty, only packages
+  # that match it are served from upstream.
+  allow: []
+  deny: []
+  # Hosts, besides that of the URL above, that archives may be downloaded
+  # from. Only needed for an upstream that keeps its archives elsewhere.
+  archive_hosts: []
+  # The largest archive fetched from upstream.
+  max_archive_size: 256MiB
+
+publish:
+  # The largest package archive accepted, compressed. A number of bytes, or a
+  # number with a unit: KiB, MiB, GiB (or KB, MB, GB).
+  max_archive_size: 100MiB
+
+  # Refuse a new package whose name already exists in the upstream repository
+  # above. This is what stops a private package from being confused with a
+  # public one of the same name. If upstream cannot be reached, new package
+  # names are refused until it can.
+  upstream_name_check: false
+
+  # Checks that every publish must pass. Empty and false values check nothing.
+  rules:
+    # A regular expression that package names must match in full, for example
+    # "acme_[a-z0-9_]+".
+    name_pattern: ""
+    # If not empty, only users whose address is in one of these domains may
+    # publish.
+    uploader_domains: []
+    # Refuse packages that depend on a git repository or on a local path.
+    forbid_git_dependencies: false
+    forbid_path_dependencies: false
+    # If not empty, dependencies may only come from this server and from these
+    # repositories, for example ["https://pub.dev"].
+    allowed_dependency_hosts: []
+    # Package names and patterns that may not publish pre-release versions
+    # such as 1.0.0-beta.1, for example ["acme_core", "acme_ui_*"].
+    no_prerelease: []
+
+  # Ask a service of yours about every publish, after the checks above. It
+  # receives a JSON description of the package by POST and answers 2xx to
+  # allow it, or 4xx (or {"allow": false, "message": "..."}) to refuse it.
+  # If it cannot be reached, the publish is refused.
+  # CI jobs that may publish with the identity token their platform issues
+  # (GitHub Actions, GitLab CI, any OpenID Connect issuer), so that no pubpkg
+  # token is stored in CI. See docs/trusted-publishing.md. For example:
+  #
+  #   trusted:
+  #     - issuer: https://token.actions.githubusercontent.com
+  #       # What the token must be issued for. Empty: server.public_url.
+  #       audience: ""
+  #       # Every claim must match; * stands for any run of characters.
+  #       claims:
+  #         repository: acme/acme_ui
+  #         ref: refs/tags/v*
+  #       # The pubpkg user the job publishes as, and what it may publish.
+  #       user: ci@example.com
+  #       packages: acme_ui
+  trusted: []
+
+  webhook:
+    url: ""
+    # Signs the request: the X-Pubpkg-Signature header is "sha256=" followed
+    # by the HMAC-SHA256 of the body with this secret, in hex.
+    secret: ""
+    timeout: 10s
+
+# How the web pages look. Everything here is optional.
+ui:
+  # The name of this server, in the header and in page titles.
+  title: pubpkg
+  # The sentence under the search box of the start page.
+  tagline: ""
+  # An image shown in place of the built-in mark and the title: the path of
+  # an .svg, .png, .jpg or .webp file, about 30 pixels high.
+  logo: ""
+  # Colours, as hex values such as "#1967d2". Empty keeps the built-in one.
+  colors:
+    # Links and buttons on a light background.
+    primary: ""
+    # Links on a dark background.
+    primary_dark: ""
+    # The bar at the top, the band with the search box, and the footer.
+    header: ""
+    banner: ""
+    footer: ""
+  # A directory of templates that replace built-in ones of the same name,
+  # for example layout.html. See docs/customizing.md.
+  templates_dir: ""
+  # A directory of files served under /static/ in place of, or in addition
+  # to, the built-in ones, for example pubpkg.css.
+  static_dir: ""
+
+# API documentation: the output of "dart doc", uploaded for a version with
+# "pubpkg docs upload" and served under /documentation/. See docs/api-docs.md.
+docs:
+  enabled: true
+  # The largest documentation archive accepted, compressed.
+  max_upload_size: 200MiB
+  # Make the documentation on the server for versions published without
+  # any, by running "dart doc" on them. Off by default: it needs a Dart SDK
+  # on the server and runs its tools on whatever people publish. See
+  # docs/api-docs.md before turning it on.
+  generate:
+    enabled: false
+    dart: dart
+    # The flutter program, for packages that need the Flutter SDK. Empty
+    # leaves those packages without generated documentation.
+    flutter: ""
+    # The longest the work on one version may take.
+    timeout: 10m
+
+metrics:
+  # Serve Prometheus metrics at /metrics on a second listener, for example
+  # ":9100". There is no authentication: bind it where only the monitoring
+  # system reaches it. Empty turns metrics off.
+  addr: ""
+
+# Addresses that are told when something happens to a package. Each gets a
+# POST with a JSON body; see docs/webhooks.md. For example:
+#
+#   webhooks:
+#     - url: https://hooks.example.com/pubpkg
+#       # Signs each delivery, as publish.webhook.secret does.
+#       secret: ""
+#       # Empty means every event. Otherwise any of: package.published,
+#       # version.retracted, version.restored, package.discontinued,
+#       # package.restored, version.deleted, package.deleted.
+#       events: [package.published]
+#       timeout: 10s
+webhooks: []

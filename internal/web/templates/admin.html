@@ -1,0 +1,177 @@
+{{define "main"}}<main id="main" class="container">{{with .D}}
+<h1 class="page-title">Administration</h1>
+<ul class="subnav">{{range .Nav}}<li{{if .Active}} class="-active"{{end}}><a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a></li>{{end}}</ul>
+{{template "messages" $}}
+
+{{if eq .Section "users"}}
+<section class="card">
+  <h2>Users</h2>
+  <div class="scroll"><table class="data">
+    <thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Signs in with</th><th>Created</th><th>Last sign-in</th><th></th></tr></thead>
+    <tbody>{{range .Users}}<tr>
+      <td>{{.Email}}{{if .Disabled}} <span class="tag -off">disabled</span>{{end}}</td>
+      <td>{{.Name}}</td>
+      <td><span class="tag{{if eq .Role "admin"}} -admin{{end}}">{{.Role}}</span></td>
+      <td>{{if eq .Source "oidc"}}identity provider{{else if .PasswordHash}}password{{else}}<span class="muted">tokens only</span>{{end}}</td>
+      <td>{{date .CreatedAt}}</td>
+      <td>{{if .LastLoginAt.IsZero}}<span class="muted">never</span>{{else}}{{date .LastLoginAt}}{{end}}</td>
+      <td>{{if ne .Email $.User.Email}}
+        <form method="post" action="{{$.Base}}/admin/users/update">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="email" value="{{.Email}}">
+          <input type="hidden" name="role" value="{{if eq .Role "admin"}}member{{else}}admin{{end}}">
+          <button class="button plain small" type="submit">{{if eq .Role "admin"}}Make member{{else}}Make administrator{{end}}</button>
+        </form>
+        <form method="post" action="{{$.Base}}/admin/users/update">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="email" value="{{.Email}}">
+          <input type="hidden" name="disabled" value="{{if .Disabled}}false{{else}}true{{end}}">
+          <button class="button {{if .Disabled}}plain{{else}}danger{{end}} small" type="submit">{{if .Disabled}}Enable{{else}}Disable{{end}}</button>
+        </form>
+      {{else}}<span class="muted">you</span>{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+</section>
+<section class="card">
+  <h2>Add a user</h2>
+  <form method="post" action="{{$.Base}}/admin/users">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <div class="row">
+      <div class="field"><label for="user-email">Email address</label><input id="user-email" name="email" type="email" required></div>
+      <div class="field"><label for="user-name">Name <span class="hint">optional</span></label><input id="user-name" name="name" type="text" maxlength="100"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="user-role">Role</label><select id="user-role" name="role"><option value="member">member</option><option value="admin">administrator</option></select></div>
+      <div class="field"><label for="user-password">Password <span class="hint">optional, at least 10 characters</span></label><input id="user-password" name="password" type="password" autocomplete="new-password" minlength="10"></div>
+    </div>
+    <p class="hint">Without a password the user signs in through the identity provider, or is a service account that only has tokens.</p>
+    <div class="actions"><button class="button" type="submit">Add user</button></div>
+  </form>
+</section>
+
+{{else if eq .Section "groups"}}
+{{range .Groups}}<section class="card">
+  <h2>{{.Name}}</h2>
+  <ul class="members">{{$group := .Name}}{{range .Members}}<li>
+    <span>{{.}}</span>
+    <form method="post" action="{{$.Base}}/admin/groups/members/remove">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="group" value="{{$group}}"><input type="hidden" name="email" value="{{.}}">
+      <button class="button danger small" type="submit" aria-label="Remove {{.}} from {{$group}}">Remove</button>
+    </form>
+  </li>{{else}}<li class="muted">No members.</li>{{end}}</ul>
+  <form class="inline-form" method="post" action="{{$.Base}}/admin/groups/members">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="group" value="{{.Name}}">
+    <input name="email" type="email" placeholder="Email address" aria-label="Email address of the new member of {{.Name}}" required>
+    <button class="button small" type="submit">Add member</button>
+  </form>
+  <form method="post" action="{{$.Base}}/admin/groups/delete">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="group" value="{{.Name}}">
+    <p><button class="button danger small" type="submit">Delete group {{.Name}}</button> <span class="hint">Its grants are removed with it.</span></p>
+  </form>
+</section>{{else}}<p class="muted">There are no groups yet.</p>{{end}}
+<section class="card">
+  <h2>Add a group</h2>
+  <form class="inline-form" method="post" action="{{$.Base}}/admin/groups">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <input name="name" type="text" placeholder="Name, such as mobile-team" aria-label="Name of the new group" maxlength="64" required>
+    <button class="button" type="submit">Add group</button>
+  </form>
+</section>
+
+{{else if eq .Section "access"}}
+<section class="card">
+  <h2>Grants</h2>
+  <p class="muted">A grant gives a user or a group access to one package, or to every package whose name matches a pattern. Administrators need none.</p>
+  <div class="scroll"><table class="data">
+    <thead><tr><th>Packages</th><th>Who</th><th>Level</th><th>Since</th><th>By</th><th></th></tr></thead>
+    <tbody>{{range .Grants}}<tr>
+      <td><code>{{.Pattern}}</code></td>
+      <td>{{if .Group}}<span class="tag">group</span> {{.Group}}{{else}}{{.User}}{{end}}</td>
+      <td><span class="tag">{{.Level}}</span></td>
+      <td>{{date .CreatedAt}}</td>
+      <td>{{.CreatedBy}}</td>
+      <td><form method="post" action="{{$.Base}}/admin/access/{{.ID}}/delete">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <button class="button danger small" type="submit" aria-label="Remove this grant on {{.Pattern}}">Remove</button>
+      </form></td>
+    </tr>{{else}}<tr><td colspan="6" class="muted">No grants.</td></tr>{{end}}</tbody>
+  </table></div>
+</section>
+<section class="card">
+  <h2>Add a grant</h2>
+  <form method="post" action="{{$.Base}}/admin/access">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <div class="row">
+      <div class="field"><label for="grant-pattern">Packages <span class="hint">a name, or a pattern such as <code>acme_*</code></span></label><input id="grant-pattern" name="pattern" type="text" maxlength="64" required></div>
+      <div class="field"><label for="grant-who">Email address or group <span class="hint">a group as <code>group:name</code></span></label><input id="grant-who" name="who" type="text" required></div>
+      <div class="field"><label for="grant-level">Level</label><select id="grant-level" name="level">
+        <option value="read">read: install</option>
+        <option value="publish" selected>publish: install and publish</option>
+        <option value="admin">admin: also manage access</option>
+      </select></div>
+    </div>
+    <div class="actions"><button class="button" type="submit">Add grant</button></div>
+  </form>
+</section>
+
+{{else if eq .Section "audit"}}
+<section class="card">
+  <h2>Audit log</h2>
+  <form class="inline-form" method="get" action="{{$.Base}}/admin/audit">
+    <input name="actor" type="text" placeholder="Who" aria-label="Who did it" value="{{.Filter.Actor}}">
+    <input name="action" type="text" placeholder="Action, such as package.publish" aria-label="Action" value="{{.Filter.Action}}">
+    <input name="target" type="text" placeholder="Target, such as a package name" aria-label="Target" value="{{.Filter.Target}}">
+    <button class="button plain" type="submit">Filter</button>
+  </form>
+  <div class="scroll"><table class="data">
+    <thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+    <tbody>{{range .Events}}<tr>
+      <td>{{datetime .Time}}</td>
+      <td>{{.Actor}}</td>
+      <td><code>{{.Action}}</code></td>
+      <td>{{.Target}}</td>
+      <td class="wrap"><code>{{printf "%s" .Details}}</code></td>
+    </tr>{{else}}<tr><td colspan="5" class="muted">Nothing matches.</td></tr>{{end}}</tbody>
+  </table></div>
+  {{if .OlderHref}}<p><a class="button plain" href="{{.OlderHref}}">Older</a></p>{{end}}
+</section>
+
+{{else if eq .Section "upstream"}}
+<section class="card">
+  <h2>Upstream cache</h2>
+  <p>Packages that are not hosted here are fetched from <code>{{.UpstreamURL}}</code> and kept. This server holds <strong>{{.Cache.Totals.Packages}}</strong> upstream {{plural .Cache.Totals.Packages "package" "packages"}} and <strong>{{.Cache.Totals.Archives}}</strong> {{plural .Cache.Totals.Archives "archive" "archives"}}, {{bytes .Cache.Totals.Bytes}} in all.</p>
+  <form class="inline-form" method="get" action="{{$.Base}}/admin/upstream">
+    <input name="q" type="text" placeholder="Package name" aria-label="Part of a package name" value="{{.CacheQuery}}">
+    <button class="button plain" type="submit">Filter</button>
+  </form>
+  <div class="scroll"><table class="data">
+    <thead><tr><th>Package</th><th>Archives kept</th><th>Size</th><th>Versions checked (UTC)</th><th></th></tr></thead>
+    <tbody>{{range .Cache.Packages}}<tr>
+      <td>{{.Name}}</td>
+      <td>{{.Archives}}</td>
+      <td>{{bytes .Bytes}}</td>
+      <td>{{datetime .CheckedAt}}</td>
+      <td class="row-actions">
+        <form method="post" action="{{$.Base}}/admin/upstream/refresh">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="package" value="{{.Name}}">
+          <button class="button plain small" type="submit" aria-label="Check {{.Name}} for new versions now">Check now</button>
+        </form>
+        <form method="post" action="{{$.Base}}/admin/upstream/evict">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="package" value="{{.Name}}">
+          <button class="button danger small" type="submit" aria-label="Remove {{.Name}} from the cache">Remove</button>
+        </form>
+      </td>
+    </tr>{{else}}<tr><td colspan="5" class="muted">{{if .CacheQuery}}Nothing matches.{{else}}Nothing has been fetched from upstream yet.{{end}}</td></tr>{{end}}</tbody>
+  </table></div>
+  {{if or .PrevHref .NextHref}}<p>{{if .PrevHref}}<a class="button plain" href="{{.PrevHref}}">Previous</a> {{end}}{{if .NextHref}}<a class="button plain" href="{{.NextHref}}">Next</a>{{end}}</p>{{end}}
+  <p class="hint">Removing a package deletes its cached list of versions and archives. It is fetched again the next time someone asks for it, unless this server is offline.</p>
+</section>
+<section class="card">
+  <h2>Fetch a package now</h2>
+  <form class="inline-form" method="post" action="{{$.Base}}/admin/upstream/refresh">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <input name="package" type="text" maxlength="64" placeholder="Package name" aria-label="Name of the package to fetch" required>
+    <button class="button" type="submit">Fetch versions</button>
+  </form>
+  <p class="hint">Asks upstream for the package's list of versions without waiting for the cache to age. Archives are copied when a client downloads them, or with <code>pubpkg mirror</code>.</p>
+</section>
+{{end}}
+{{end}}</main>{{end}}

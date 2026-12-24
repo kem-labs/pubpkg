@@ -1,0 +1,50 @@
+version: 2
+
+project_name: pubpkg
+
+builds:
+  - id: pubpkg
+    main: ./cmd/pubpkg
+    binary: pubpkg
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/kem-labs/pubpkg/internal/version.Version={{ .Version }}
+      - -X github.com/kem-labs/pubpkg/internal/version.Commit={{ .FullCommit }}
+      - -X github.com/kem-labs/pubpkg/internal/version.Date={{ .CommitDate }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: pubpkg
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - pubpkg.example.yaml
+
+release:
+  github:
+    owner: kem-labs
+    name: pubpkg
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-dev+{{ .ShortCommit }}"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"

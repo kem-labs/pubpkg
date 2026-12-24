@@ -1,0 +1,10 @@
+apiVersion: v2
+name: pubpkg
+description: A private repository for Dart and Flutter packages
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://github.com/kem-labs/pubpkg
+sources:
+  - https://github.com/kem-labs/pubpkg
+keywords: [dart, flutter, pub, registry]

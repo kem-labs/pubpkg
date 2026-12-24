@@ -1,0 +1,24 @@
+# Build output
+/pubpkg
+/pubpkg.exe
+/dist/
+
+# Local runtime state (default data directory)
+/data/
+
+# Test and tooling output
+*.test
+*.out
+coverage.html
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Secrets for the compose examples
+.env
+
+# Local settings of coding assistants
+/.claude/

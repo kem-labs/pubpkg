@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        if: matrix.os == 'windows-latest'
+        run: go test ./...
+      - name: Test with the race detector
+        if: matrix.os != 'windows-latest'
+        run: go test -race ./...
+
+  stores:
+    name: PostgreSQL and S3 storage
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pubpkg
+          POSTGRES_PASSWORD: pubpkg
+          POSTGRES_DB: pubpkg
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pubpkg" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Start MinIO and create a bucket
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=pubpkg -e MINIO_ROOT_PASSWORD=pubpkg-secret \
+            minio/minio server /data
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:9000/minio/health/ready && break
+            sleep 1
+          done
+          docker exec minio mc alias set local http://127.0.0.1:9000 pubpkg pubpkg-secret
+          docker exec minio mc mb local/pubpkg-test
+      - name: Store tests against PostgreSQL and MinIO
+        env:
+          PUBPKG_TEST_POSTGRES_URL: postgres://pubpkg:pubpkg@127.0.0.1:5432/pubpkg?sslmode=disable
+          PUBPKG_TEST_S3_ENDPOINT: http://127.0.0.1:9000
+          PUBPKG_TEST_S3_BUCKET: pubpkg-test
+          PUBPKG_TEST_S3_REGION: us-east-1
+          PUBPKG_TEST_S3_ACCESS_KEY_ID: pubpkg
+          PUBPKG_TEST_S3_SECRET_ACCESS_KEY: pubpkg-secret
+        run: go test -race -count=1 -v -run 'Postgres|Real' ./internal/store/...
+
+  e2e:
+    name: End to end (dart ${{ matrix.sdk }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [stable, beta]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ matrix.sdk }}
+      - name: Install nginx
+        run: sudo apt-get update && sudo apt-get install -y nginx
+      - name: Publish and install with the real client, nginx and Melos
+        run: make e2e
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Formatting, vet, staticcheck, govulncheck
+        run: make lint
+      - name: go.mod is tidy
+        run: go mod tidy -diff
+
+  build:
+    name: Release build check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+      - name: Build the container image
+        run: docker build -t pubpkg:ci .
+      - name: The container starts and reports ready
+        run: |
+          docker run -d --name pubpkg -p 4000:4000 pubpkg:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4000/readyz; then exit 0; fi
+            sleep 1
+          done
+          docker logs pubpkg
+          exit 1

@@ -1,0 +1,155 @@
+{{- include "pubpkg.validate" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pubpkg.fullname" . }}
+  labels:
+    {{- include "pubpkg.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- if include "pubpkg.needsVolume" . }}
+  # One pod owns the volume: the old one must stop before the new one starts.
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "pubpkg.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pubpkg.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ toYaml .Values.config | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: pubpkg
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["serve"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 4000
+            {{- if .Values.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
+            {{- end }}
+          env:
+            - name: PUBPKG_CONFIG
+              value: /etc/pubpkg/pubpkg.yaml
+            - name: PUBPKG_SERVER_ADDR
+              value: ":4000"
+            - name: PUBPKG_SERVER_PUBLIC_URL
+              value: {{ .Values.publicURL | quote }}
+            {{- with .Values.trustedProxies }}
+            - name: PUBPKG_SERVER_TRUSTED_PROXIES
+              value: {{ join "," . | quote }}
+            {{- end }}
+            - name: PUBPKG_LOG_FORMAT
+              value: json
+            - name: PUBPKG_DATABASE_DRIVER
+              value: {{ .Values.database.driver | quote }}
+            - name: PUBPKG_STORAGE_DRIVER
+              value: {{ .Values.storage.driver | quote }}
+            {{- if eq .Values.storage.driver "s3" }}
+            {{- with .Values.storage.s3 }}
+            - name: PUBPKG_STORAGE_S3_ENDPOINT
+              value: {{ .endpoint | quote }}
+            - name: PUBPKG_STORAGE_S3_REGION
+              value: {{ .region | quote }}
+            - name: PUBPKG_STORAGE_S3_BUCKET
+              value: {{ .bucket | quote }}
+            - name: PUBPKG_STORAGE_S3_PREFIX
+              value: {{ .prefix | quote }}
+            - name: PUBPKG_STORAGE_S3_PATH_STYLE
+              value: {{ .pathStyle | quote }}
+            - name: PUBPKG_STORAGE_S3_SIGNED_URLS
+              value: {{ .signedURLs | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.metrics.enabled }}
+            - name: PUBPKG_METRICS_ADDR
+              value: ":{{ .Values.metrics.port }}"
+            {{- end }}
+            {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- with .Values.existingSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pubpkg
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            {{- if include "pubpkg.needsVolume" . }}
+            - name: data
+              mountPath: /data
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "pubpkg.fullname" . }}
+        - name: tmp
+          emptyDir: {}
+        {{- if include "pubpkg.needsVolume" . }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (include "pubpkg.fullname" .) }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

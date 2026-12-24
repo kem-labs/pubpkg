@@ -1,0 +1,54 @@
+{{/* Shared pieces. Icons are drawn here, so that no page loads a file from
+     another site. Their shapes are plain geometry made for pubpkg. */}}
+
+{{define "logo"}}{{if .Site.Logo}}<img class="site-logo" src="{{.Base}}/static/brand/logo?v={{.Site.Assets}}" alt="{{.Site.Title}}">{{else}}{{template "logo-mark"}}{{end}}{{end}}
+
+{{define "logo-mark"}}<svg class="site-logo-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16 2 4 8.5v15L16 30l12-6.5v-15L16 2Zm0 2.3 9.3 5L16 14.4 6.7 9.3 16 4.3ZM6 11.1l9 4.9v11.3l-9-4.9V11.1Zm11 16.2V16l9-4.9v11.3l-9 4.9Z"/></svg>{{end}}
+
+{{define "icon-search"}}<svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg>{{end}}
+
+{{define "icon-filter"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18v2H3V6Zm3 5h12v2H6v-2Zm3 5h6v2H9v-2Z"/></svg>{{end}}
+
+{{define "icon-copy"}}<svg class="icon line monochrome" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8.5" y="7.5" width="11" height="13.5" rx="1.5"/><path d="M15.5 7.500V4.500A1.5 1.5 0 0 0 14 3H6A1.5 1.5 0 0 0 4.5 4.500v11A1.5 1.5 0 0 0 6 17h2.5"/></svg>{{end}}
+
+{{define "icon-download"}}<svg class="icon line monochrome" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.500v12M6.5 10.5 12 16l5.5-5.500M5 20.500h14"/></svg>{{end}}
+
+{{define "icon-license"}}<svg class="icon line inline-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16.500M7.5 20.500h9M5 7.500l7-2 7 2M5 7.500l-3 7a3 3 0 0 0 6 0l-3-7ZM19 7.500l-3 7a3 3 0 0 0 6 0l-3-7Z"/></svg>{{end}}
+
+{{define "icon-menu"}}<svg class="icon line" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>{{end}}
+
+{{define "icon-chevron"}}<svg class="icon line chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9.5 6 6 6-6"/></svg>{{end}}
+
+{{define "icon-dark"}}<svg class="icon line" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 14.200A8.6 8.6 0 1 1 9.8 3.500a7 7 0 0 0 10.7 10.700Z"/></svg>{{end}}
+
+{{define "icon-light"}}<svg class="icon line" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.500v3M12 18.500v3M2.5 12h3M18.5 12h3M5.3 5.300l2.1 2.100M16.6 16.600l2.1 2.100M18.7 5.300l-2.1 2.100M7.4 16.600l-2.1 2.1"/></svg>{{end}}
+
+{{/* The numbers beside a package. pub.dev shows likes and points here; they
+     come from its own analysis, which this server does not have. */}}
+{{define "scores"}}<a class="packages-scores" href="{{.Href}}" title="{{.Versions}} {{plural .Versions "version" "versions"}}; {{.Downloads}} {{plural .Downloads "download" "downloads"}} in the past 30 days">
+  <div class="packages-score"><div class="packages-score-value">{{count .Versions}}</div><div class="packages-score-label">{{plural .Versions "version" "versions"}}</div></div>
+  <div class="packages-score"><div class="packages-score-value">{{count .Downloads}}</div><div class="packages-score-label">downloads</div></div>
+</a>{{end}}
+
+{{define "badges"}}{{range .}}<div class="tag-badge"><span class="tag-badge-main">{{.Main}}</span>{{range .Subs}}<a class="tag-badge-sub" href="{{.Href}}" rel="nofollow" title="{{.Title}}">{{.Label}}</a>{{end}}</div>{{end}}{{end}}
+
+{{define "copy"}}<button class="title-copy" type="button" data-copy="{{.}}" aria-label="Copy “{{.}}” to the clipboard" title="Copy “{{.}}” to the clipboard">{{template "icon-copy"}}<span class="title-copy-feedback" role="status"><span class="code">{{.}}</span> copied to clipboard</span></button>{{end}}
+
+{{define "ago"}}<span class="x-ago" title="{{longdate .}}">{{ago .}}</span>{{end}}
+
+{{define "package-item"}}<div class="packages-item">
+  <div class="packages-header">
+    <h3 class="packages-title"><a href="{{.Href}}">{{.Name}}</a>{{template "copy" .CopyText}}</h3>
+    {{template "scores" .Scores}}
+  </div>
+  <div class="packages-body">
+    <div class="packages-description"><span>{{.Description}}</span>{{range .Topics}} <a class="topics-tag" href="{{.Href}}" rel="nofollow">#{{.Label}}</a>{{end}}</div>
+    <p class="packages-metadata">
+      <span class="packages-metadata-block"><a href="{{.Href}}" title="Go to {{.Name}} {{.Version}}">{{.Version}}</a> ({{template "ago" .Published}})</span>
+      {{if .License}}<span class="packages-metadata-block">{{template "icon-license"}}{{.License}}</span>{{end}}
+    </p>
+    <div>{{template "badges" .Badges}}{{if .Discontinued}}<span class="tag-plain -warn">discontinued</span>{{end}}</div>
+  </div>
+</div>{{end}}
+
+{{define "messages"}}{{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{end}}{{if .Notice}}<div class="notice" role="status">{{.Notice}}</div>{{end}}{{end}}

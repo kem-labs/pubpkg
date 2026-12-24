@@ -1,0 +1,174 @@
+{{define "main"}}<main id="main" class="container">{{with .D}}
+<div class="detail-wrapper -has-info-box">
+  <div class="detail-header">
+    <h1 class="title">{{.Name}} {{.Version}}{{template "copy" .CopyText}}</h1>
+    <div class="metadata">Published {{template "ago" .Published}}{{if .Uploader}} • {{.Uploader}}{{end}}{{if not .IsLatest}} • Latest: <a href="{{.LatestHref}}">{{.Latest}}</a>{{end}}{{if .Prerelease}} / Prerelease: <a href="{{.PrereleaseHref}}">{{.Prerelease}}</a>{{end}}</div>
+    <div class="detail-tags">{{template "badges" .Badges}}{{if .Retracted}}<span class="tag-plain -warn">retracted</span>{{end}}{{if .Discontinued}}<span class="tag-plain -warn">discontinued</span>{{end}}</div>
+  </div>
+  {{if .Discontinued}}<p class="detail-notice -warn">This package is discontinued{{if .ReplacedBy}}; use <a href="{{$.Base}}/packages/{{.ReplacedBy}}">{{.ReplacedBy}}</a> instead{{end}}.</p>{{end}}
+  {{if .Retracted}}<p class="detail-notice -warn">This version was retracted by its publisher. Do not start to depend on it.</p>{{end}}
+  <div class="detail-body">
+    <div class="detail-tabs">
+      <ul class="detail-tabs-header">{{range .Tabs}}<li class="detail-tab{{if .Active}} -active{{end}}{{if .Admin}} -admin{{end}}"><a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a></li>{{end}}</ul>
+      <div class="detail-tabs-content">
+        {{template "messages" $}}
+        {{if eq .Tab "install"}}{{template "tab-install" .}}
+        {{else if eq .Tab "versions"}}{{template "tab-versions" .}}
+        {{else if eq .Tab "admin"}}{{template "tab-admin" dict "P" . "Base" $.Base "CSRF" $.CSRF}}
+        {{else}}<section class="tab-content markdown-body">
+          {{if and (eq .Tab "example") .ExamplePath}}<p class="example-path"><code>{{.ExamplePath}}</code></p>{{end}}
+          {{if .Content}}{{.Content}}{{else}}<p class="muted">{{.Empty}}</p>{{end}}
+        </section>{{end}}
+      </div>
+    </div>
+    <aside class="detail-info-box" aria-label="About this package">
+      {{template "scores" .Scores}}
+      <h3 class="title">Weekly downloads</h3>
+      {{.Sparkline}}
+      <div class="sparkline-text">{{count .WeekDownloads}} in the past 7 days</div>
+      <h3 class="title">Metadata</h3>
+      <p>{{if .Description}}{{.Description}}{{else}}<span class="muted">No description.</span>{{end}}</p>
+      {{if .Links}}<p>{{range .Links}}<a class="link" href="{{.Href}}" rel="ugc noreferrer">{{.Label}}</a>{{end}}</p>{{end}}
+      {{if .Topics}}<h3 class="title">Topics</h3>
+      <p>{{range .Topics}}<a class="topics-tag" href="{{.Href}}" rel="nofollow">#{{.Label}}</a> {{end}}</p>{{end}}
+      <h3 class="title">License</h3>
+      <p>{{template "icon-license"}}{{if .License}}{{.License}} (<a href="{{.LicenseHref}}">license</a>){{else}}<span class="muted">none in the package</span>{{end}}</p>
+      <h3 class="title">Dependencies</h3>
+      <p>{{range $i, $d := .Dependencies}}{{if $i}}, {{end}}{{if $d.Href}}<a href="{{$d.Href}}" title="{{$d.Title}}"{{if $d.External}} rel="noreferrer"{{end}}>{{$d.Label}}</a>{{else}}<span title="{{$d.Title}}">{{$d.Label}}</span>{{end}}{{else}}<span class="muted">none</span>{{end}}</p>
+      <h3 class="title">More</h3>
+      <p><a href="{{.DependentsHref}}" rel="nofollow">Packages that depend on {{.Name}}</a></p>
+    </aside>
+  </div>
+</div>
+{{end}}</main>{{end}}
+
+{{define "tab-install"}}<section class="tab-content markdown-body">
+  <h2>Use this package as a library</h2>
+  {{if .Install.NeedsToken}}<h3>Sign in to this server</h3>
+  <p>This server only gives packages to people it knows. Create a token on your <a href="{{.Install.AccountHref}}">account page</a> and give it to the <code>dart</code> tool once per computer; the command asks for the token:</p>
+  {{template "copyable" .Install.TokenCommand}}{{end}}
+  <h3>Depend on it</h3>
+  <p>Run this command:</p>
+  <p>With Dart:</p>
+  {{template "copyable" .Install.DartCommand}}
+  <p>With Flutter:</p>
+  {{template "copyable" .Install.FlutterCommand}}
+  <p>This will add lines like these to your package's <code>pubspec.yaml</code> (and run an implicit <code>dart pub get</code>):</p>
+  <pre><code>dependencies:
+  <strong>{{.Name}}:
+    hosted: {{.Install.HostedURL}}
+    version: ^{{.Version}}</strong></code></pre>
+  <p>Alternatively, your editor might support <code>dart pub get</code> or <code>flutter pub get</code>. Check the docs for your editor to learn more.</p>
+  <h3>Import it</h3>
+  <p>Now in your Dart code, you can use:</p>
+  {{template "copyable" .Install.Import}}
+</section>{{end}}
+
+{{define "copyable"}}<div class="copy-block"><pre><code>{{.}}</code></pre><button class="copy-button" type="button" data-copy="{{.}}" aria-label="Copy to the clipboard" title="Copy to the clipboard">{{template "icon-copy"}}</button></div>{{end}}
+
+{{define "tab-versions"}}<section class="tab-content">
+  <p class="version-count">{{len .AllVersions}} {{plural (len .AllVersions) "version" "versions"}}</p>
+  {{template "version-table" dict "Title" (printf "Stable versions of %s" .Name) "ID" "stable" "Rows" .Stable}}
+  {{template "version-table" dict "Title" (printf "Prerelease versions of %s" .Name) "ID" "prerelease" "Rows" .Pre}}
+</section>{{end}}
+
+{{define "version-table"}}{{if .Rows}}<h2 id="{{.ID}}">{{.Title}}</h2>
+<table class="version-table">
+  <thead><tr><th class="version">Version</th><th class="badge"></th><th class="sdk"><span>Min Dart SDK</span></th><th class="uploaded"><span>Uploaded</span></th><th class="archive"></th></tr></thead>
+  <tbody>{{range .Rows}}<tr>
+    <td class="version"><a href="{{.Href}}" title="Go to version {{.Version}}">{{.Version}}</a></td>
+    <td class="badge">{{if .Retracted}}<span class="tag-plain -warn">retracted</span>{{else if .Latest}}<span class="tag-plain">latest</span>{{end}}</td>
+    <td class="sdk">{{.MinSDK}}</td>
+    <td class="uploaded">{{template "ago" .Published}}</td>
+    <td class="archive"><a href="{{.ArchiveHref}}" rel="nofollow" title="Download the archive of version {{.Version}} ({{.Size}})" aria-label="Download the archive of version {{.Version}}">{{template "icon-download"}}</a></td>
+  </tr>{{end}}</tbody>
+</table>{{end}}{{end}}
+
+{{define "tab-admin"}}<section class="tab-content">
+  <h2>Who has access to {{.P.Name}}</h2>
+  <p class="muted">People and groups listed here may read, publish or administer this package. Grants made with a pattern, such as <code>acme_*</code>, also apply and are managed by the server's administrators.</p>
+  <div class="scroll"><table class="data">
+    <thead><tr><th>Who</th><th>Packages</th><th>Level</th><th>Since</th><th></th></tr></thead>
+    <tbody>{{range .P.Grants}}<tr>
+      <td>{{if .Group}}<span class="tag">group</span> {{.Group}}{{else}}{{.User}}{{end}}</td>
+      <td><code>{{.Pattern}}</code></td>
+      <td><span class="tag">{{.Level}}</span></td>
+      <td>{{date .CreatedAt}}</td>
+      <td>{{if eq .Pattern $.P.Name}}<form method="post" action="{{$.P.AdminHref}}/grants/{{.ID}}/delete">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <button class="button danger small" type="submit" aria-label="Remove the access of {{if .Group}}group {{.Group}}{{else}}{{.User}}{{end}}">Remove</button>
+      </form>{{end}}</td>
+    </tr>{{else}}<tr><td colspan="5" class="muted">Nobody has been given access to this package by name.</td></tr>{{end}}</tbody>
+  </table></div>
+  <h3>Give access</h3>
+  <form method="post" action="{{.P.AdminHref}}/grants">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="row">
+      <div class="field"><label for="grant-who">Email address or group <span class="hint">a group as <code>group:name</code></span></label><input id="grant-who" name="who" type="text" required></div>
+      <div class="field"><label for="grant-level">Level</label><select id="grant-level" name="level">
+        <option value="read">read: install</option>
+        <option value="publish" selected>publish: install and publish</option>
+        <option value="admin">admin: also manage access</option>
+      </select></div>
+    </div>
+    <div class="actions"><button class="button" type="submit">Give access</button></div>
+  </form>
+
+  <h2>Versions</h2>
+  <p class="muted">Retract a version that should not have been published. It stays downloadable, so builds that are pinned to it keep working, but <code>dart pub get</code> no longer chooses it and warns those who use it.</p>
+  <div class="scroll"><table class="data">
+    <thead><tr><th>Version</th><th>Published</th><th>State</th><th></th></tr></thead>
+    <tbody>{{range .P.AllVersions}}<tr>
+      <td><a href="{{.Href}}">{{.Version}}</a></td>
+      <td>{{date .Published}}</td>
+      <td>{{if .Retracted}}<span class="tag-plain -warn">retracted</span>{{else if .Latest}}<span class="tag-plain">latest</span>{{end}}</td>
+      <td><form method="post" action="{{$.P.AdminHref}}/retract">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <input type="hidden" name="version" value="{{.Version}}">
+        {{if .Retracted}}<input type="hidden" name="retracted" value="0">
+        <button class="button small" type="submit" aria-label="Restore version {{.Version}}">Restore</button>
+        {{else}}<input type="hidden" name="retracted" value="1">
+        <button class="button danger small" type="submit" aria-label="Retract version {{.Version}}">Retract</button>{{end}}
+      </form></td>
+    </tr>{{end}}</tbody>
+  </table></div>
+
+  <h2>Discontinue</h2>
+  {{if .P.Discontinued}}<p>This package is marked as discontinued{{if .P.ReplacedBy}}, replaced by <code>{{.P.ReplacedBy}}</code>{{end}}.</p>
+  <form method="post" action="{{.P.AdminHref}}/discontinue">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="discontinued" value="0">
+    <div class="actions"><button class="button" type="submit">Mark as maintained again</button></div>
+  </form>
+  {{else}}<p class="muted">Tell those who depend on this package that it is no longer maintained. Every version stays available.</p>
+  <form method="post" action="{{.P.AdminHref}}/discontinue">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="discontinued" value="1">
+    <div class="row">
+      <div class="field"><label for="replaced-by">Replaced by <span class="hint">the package to use instead; optional</span></label><input id="replaced-by" name="replaced_by" type="text" autocomplete="off"></div>
+    </div>
+    <div class="actions"><button class="button danger" type="submit">Mark as discontinued</button></div>
+  </form>{{end}}
+
+  {{if .P.ServerAdmin}}<h2>Delete</h2>
+  <p class="muted">Deleting cannot be undone. Builds that depend on what is deleted stop working, and a deleted version number can never be published again. Retract instead unless the contents must go, for example because a secret was published.</p>
+  <h3>Delete a version</h3>
+  <form method="post" action="{{.P.AdminHref}}/delete-version">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="row">
+      <div class="field"><label for="delete-version">Version</label><select id="delete-version" name="version">{{range .P.AllVersions}}
+        <option value="{{.Version}}">{{.Version}}</option>{{end}}
+      </select></div>
+      <div class="field"><label for="delete-version-confirm">Type the version number to confirm</label><input id="delete-version-confirm" name="confirm" type="text" autocomplete="off" required></div>
+    </div>
+    <div class="actions"><button class="button danger" type="submit">Delete this version</button></div>
+  </form>
+  <h3>Delete the package</h3>
+  <form method="post" action="{{.P.AdminHref}}/delete">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="row">
+      <div class="field"><label for="delete-confirm">Type <code>{{.P.Name}}</code> to confirm</label><input id="delete-confirm" name="confirm" type="text" autocomplete="off" required></div>
+    </div>
+    <div class="actions"><button class="button danger" type="submit">Delete {{.P.Name}} and all its versions</button></div>
+  </form>{{end}}
+</section>{{end}}

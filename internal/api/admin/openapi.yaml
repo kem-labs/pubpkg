@@ -1,0 +1,900 @@
+openapi: 3.0.3
+info:
+  title: pubpkg management API
+  version: "1"
+  description: |
+    Manages tokens, users, groups, access to packages and the audit log of a
+    pubpkg server. The package repository API that `dart pub` uses is separate
+    and follows the Hosted Pub Repository Specification.
+
+    **Authentication.** Send a token in an `Authorization: Bearer` header. The
+    token needs the `admin` scope and must not be limited to some packages.
+    What it may do then depends on its user: an administrator may do
+    everything; other users may manage their own tokens and the access to
+    packages they administer.
+
+    A signed-in browser session works too. Requests that change something
+    must then carry the session's CSRF token in an `X-CSRF-Token` header.
+
+    **Errors** have the shape `{"error": {"code": "...", "message": "..."}}`.
+    The message is written for a person.
+servers:
+  - url: /api/v1
+security:
+  - token: []
+  - session: []
+
+paths:
+  /openapi.yaml:
+    get:
+      summary: This document
+      operationId: getOpenAPI
+      security: []
+      responses:
+        "200":
+          description: The OpenAPI description of this API.
+          content:
+            application/yaml:
+              schema: { type: string }
+
+  /device:
+    post:
+      summary: Start a sign-in from the command line
+      description: >-
+        Needs no credentials. The answer has a secret for the command to keep
+        and a short code for a person to approve at verification_uri, in a
+        browser where they are signed in. This is what "pubpkg login" uses.
+      operationId: startDevice
+      security: []
+      responses:
+        "200":
+          description: The request was started.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [device_code, user_code, verification_uri, verification_uri_complete, expires_in, interval]
+                properties:
+                  device_code: { type: string }
+                  user_code: { type: string, example: BCDF-GHJK }
+                  verification_uri: { type: string }
+                  verification_uri_complete: { type: string }
+                  expires_in: { type: integer, description: Seconds until the request expires. }
+                  interval: { type: integer, description: Seconds to wait between asking for the token. }
+
+  /device/token:
+    post:
+      summary: Ask for the token of a sign-in that was started
+      description: >-
+        Needs no credentials other than the device code. Answers 400 with the
+        code authorization_pending while the request waits, access_denied if
+        it was denied, and expired_token if it expired or is not known. Once
+        approved, the token is returned a single time.
+      operationId: deviceToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_code]
+              properties:
+                device_code: { type: string }
+      responses:
+        "200":
+          description: The request was approved; this is the token.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token: { type: string }
+        "400": { $ref: "#/components/responses/Invalid" }
+
+  /me:
+    get:
+      summary: The caller's own account
+      description: Works with any valid token, whatever its scope.
+      operationId: getMe
+      responses:
+        "200":
+          description: The caller's user, the groups they belong to and the grants that apply to them.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, groups, grants]
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+                  groups:
+                    type: array
+                    items: { type: string }
+                  grants:
+                    type: array
+                    items: { $ref: "#/components/schemas/Grant" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /me/password:
+    post:
+      summary: Change the caller's own password
+      operationId: changeOwnPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 10, maxLength: 256 }
+      responses:
+        "204": { description: The password was changed. }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /tokens:
+    get:
+      summary: List tokens
+      operationId: listTokens
+      parameters:
+        - name: all
+          in: query
+          description: Set to `true` to list every user's tokens. Needs an administrator.
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: The caller's tokens, or everyone's. Secrets are never included.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tokens]
+                properties:
+                  tokens:
+                    type: array
+                    items: { $ref: "#/components/schemas/Token" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Create a token
+      operationId: createToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  description: What the token is for, such as "laptop" or "ci".
+                  maxLength: 100
+                scope:
+                  $ref: "#/components/schemas/Scope"
+                packages:
+                  type: string
+                  description: >-
+                    Limits the token to packages matching this name or
+                    pattern, in which `*` stands for any run of characters.
+                    Not allowed with the `admin` scope.
+                  example: acme_*
+                expires_in:
+                  type: string
+                  description: >-
+                    How long the token is valid: days such as `90d`, or a
+                    duration such as `12h`. Left out, the token does not
+                    expire, unless the server sets a maximum lifetime.
+                  example: 90d
+                user:
+                  type: string
+                  description: The user the token is for. Naming someone else needs an administrator.
+      responses:
+        "201":
+          description: The token, with its secret in `token`. The secret is not stored and cannot be shown again.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Token" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /tokens/{id}:
+    delete:
+      summary: Revoke a token
+      description: The token stops working immediately. Users may revoke their own tokens; an administrator may revoke any.
+      operationId: revokeToken
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: The token is revoked. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /users:
+    get:
+      summary: List users
+      description: Needs an administrator.
+      operationId: listUsers
+      responses:
+        "200":
+          description: All users, ordered by email address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Create a user
+      description: >-
+        Needs an administrator. A user without a password cannot sign in with
+        one: use that for service accounts, and for people who will sign in
+        through the identity provider.
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  description: Identifies the user. A service account's need not be a real address.
+                name: { type: string }
+                role: { $ref: "#/components/schemas/Role" }
+                password: { type: string, minLength: 10, maxLength: 256 }
+      responses:
+        "201":
+          description: The user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /users/{email}:
+    parameters:
+      - { name: email, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Get a user
+      description: Needs an administrator, except for the caller's own account.
+      operationId: getUser
+      responses:
+        "200":
+          description: The user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Change a user
+      description: >-
+        Needs an administrator. Fields left out are not changed. Disabling a
+        user stops their tokens and ends their sessions at once. An
+        administrator cannot change their own role or disable themselves.
+      operationId: updateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                role: { $ref: "#/components/schemas/Role" }
+                disabled: { type: boolean }
+                password:
+                  type: string
+                  description: A new password. An empty string removes the password.
+      responses:
+        "200":
+          description: The user after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /groups:
+    get:
+      summary: List groups
+      description: Needs an administrator.
+      operationId: listGroups
+      responses:
+        "200":
+          description: All groups with their members, ordered by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups]
+                properties:
+                  groups:
+                    type: array
+                    items: { $ref: "#/components/schemas/Group" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Create a group
+      description: >-
+        Needs an administrator. With group sync from the identity provider
+        turned on, users join the groups whose names match their group claim.
+      operationId: createGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 128 }
+      responses:
+        "201":
+          description: The group.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /groups/{name}:
+    delete:
+      summary: Delete a group
+      description: Needs an administrator. The grants made to the group are deleted with it.
+      operationId: deleteGroup
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: The group is deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /groups/{name}/members/{email}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+      - { name: email, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Add a user to a group
+      description: Needs an administrator. Adding a member again changes nothing.
+      operationId: addGroupMember
+      responses:
+        "204": { description: The user is a member. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      summary: Remove a user from a group
+      description: Needs an administrator.
+      operationId: removeGroupMember
+      responses:
+        "204": { description: The user is not a member. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /grants:
+    get:
+      summary: List grants
+      operationId: listGrants
+      parameters:
+        - name: package
+          in: query
+          description: >-
+            Return only the grants that apply to this package. Without it all
+            grants are returned, which needs an administrator; with it, an
+            administrator of that package may ask too.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The grants, ordered by pattern.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grants]
+                properties:
+                  grants:
+                    type: array
+                    items: { $ref: "#/components/schemas/Grant" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Grant access
+      description: >-
+        Gives a user or a group a level of access to the packages a pattern
+        names. If they already have a grant for exactly that pattern, its
+        level is changed. An administrator may grant anything, including
+        patterns and names that do not exist yet. Other users may grant
+        access to a single existing package they administer.
+      operationId: putGrant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pattern, level]
+              properties:
+                pattern:
+                  type: string
+                  description: A package name, or a pattern in which `*` stands for any run of characters.
+                  example: acme_*
+                user:
+                  type: string
+                  description: The user's email address. Give either this or `group`.
+                group:
+                  type: string
+                  description: The group's name. Give either this or `user`.
+                level: { $ref: "#/components/schemas/Level" }
+      responses:
+        "200":
+          description: The grant.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Grant" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /grants/{id}:
+    delete:
+      summary: Remove a grant
+      description: >-
+        An administrator may remove any grant. Other users may remove grants
+        on a single package they administer, except their own.
+      operationId: deleteGrant
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: The grant is removed. }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /audit:
+    get:
+      summary: Read the audit log
+      description: Needs an administrator. Events are returned newest first.
+      operationId: listAudit
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: before
+          in: query
+          description: Return only events with a smaller ID. Use `next_before` of the previous page.
+          schema: { type: integer }
+        - name: actor
+          in: query
+          description: Return only what this actor did. An email address, `cli` or `anonymous`.
+          schema: { type: string }
+        - name: action
+          in: query
+          description: Return only events of this kind, such as `package.publish`.
+          schema: { type: string }
+        - name: target
+          in: query
+          description: Return only events about this package, user or group.
+          schema: { type: string }
+      responses:
+        "200":
+          description: A page of events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: "#/components/schemas/AuditEvent" }
+                  next_before:
+                    type: integer
+                    description: Present when there may be older events. Pass it as `before`.
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /packages/{name}/versions/{version}/retraction:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+      - { name: version, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Retract a version
+      description: >-
+        Needs an administrator of the package. A retracted version stays
+        downloadable, so builds pinned to it keep working, but the pub client
+        no longer chooses it when resolving and warns those who use it.
+      operationId: retractVersion
+      responses:
+        "204": { description: The version is retracted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      summary: Take back the retraction of a version
+      description: Needs an administrator of the package.
+      operationId: restoreVersion
+      responses:
+        "204": { description: The version is no longer retracted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /packages/{name}/discontinuation:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Mark a package as discontinued
+      description: >-
+        Needs an administrator of the package. The pub client tells those who
+        depend on a discontinued package, and names its replacement if there
+        is one. Every version stays available.
+      operationId: discontinuePackage
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                replaced_by:
+                  type: string
+                  description: The package to use instead, if any.
+      responses:
+        "204": { description: The package is discontinued. }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      summary: Take back the discontinuation of a package
+      description: Needs an administrator of the package.
+      operationId: restorePackage
+      responses:
+        "204": { description: The package is no longer discontinued. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /packages/{name}/versions/{version}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+      - { name: version, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: Delete a version for good
+      description: >-
+        Needs a server administrator. Removes the version and its archive;
+        builds that depend on it stop working, and its number can never be
+        published again. Deleting the only version of a package deletes the
+        package. Prefer retracting, which breaks nothing.
+      operationId: deleteVersion
+      responses:
+        "200":
+          description: The version was deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [package_deleted]
+                properties:
+                  package_deleted:
+                    type: boolean
+                    description: Whether this was the last version, so that the package is gone too.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /packages/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: Delete a package for good
+      description: >-
+        Needs a server administrator. Removes the package with every
+        version and archive, the grants on its name and its download counts.
+        The name is free afterwards.
+      operationId: deletePackage
+      responses:
+        "200":
+          description: The package was deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [versions_deleted]
+                properties:
+                  versions_deleted: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /upstream/packages:
+    get:
+      summary: List the packages cached from the upstream repository
+      description: >-
+        Needs an administrator, and a server with `upstream.mode: proxy`.
+        Lists the upstream packages this server has fetched, by name, with how
+        many of their archives it keeps.
+      operationId: listUpstreamPackages
+      parameters:
+        - name: q
+          in: query
+          description: Return only packages whose name contains this text.
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: A page of cached packages, and the size of the whole cache.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [packages, total, cache]
+                properties:
+                  packages:
+                    type: array
+                    items: { $ref: "#/components/schemas/UpstreamPackage" }
+                  total:
+                    type: integer
+                    description: How many cached packages match `q`.
+                  cache:
+                    type: object
+                    required: [packages, archives, bytes]
+                    properties:
+                      packages: { type: integer }
+                      archives: { type: integer }
+                      bytes: { type: integer, format: int64 }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /upstream/packages/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      summary: Remove a package from the upstream cache
+      description: >-
+        Needs an administrator. Deletes the cached list of versions,
+        advisories and archives of an upstream package. It is fetched again
+        the next time a client asks for it, unless `upstream.offline` is set.
+      operationId: evictUpstreamPackage
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /upstream/packages/{name}/refresh:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Fetch an upstream package's list of versions now
+      description: >-
+        Needs an administrator. Asks the upstream repository for the package
+        without waiting for `upstream.cache_ttl`, for when a version that was
+        just published upstream is needed at once.
+      operationId: refreshUpstreamPackage
+      responses:
+        "200":
+          description: The list was fetched.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, versions]
+                properties:
+                  name: { type: string }
+                  versions: { type: integer, description: How many versions upstream has. }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502":
+          description: The upstream repository could not be reached.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: A pubpkg token of the `admin` scope.
+    session:
+      type: apiKey
+      in: cookie
+      name: pubpkg_session
+      description: A signed-in browser session.
+
+  responses:
+    Invalid:
+      description: The request is not acceptable. The message says why.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: No credentials, or a token that is not valid.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: The caller is not allowed to do this.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: There is no such user, group, token, grant or cached package.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Something of that name already exists.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    UpstreamPackage:
+      type: object
+      required: [name, checked_at, archives, bytes]
+      properties:
+        name: { type: string }
+        checked_at:
+          type: string
+          format: date-time
+          description: When the upstream repository last confirmed the list of versions.
+        archives: { type: integer, description: How many of the package's archives are cached. }
+        bytes: { type: integer, format: int64, description: Their total size. }
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: invalid_request }
+            message: { type: string }
+
+    Role:
+      type: string
+      enum: [admin, member]
+      description: An `admin` may do everything. A `member` may do what grants allow.
+
+    Scope:
+      type: string
+      enum: [read, publish, admin]
+      default: read
+      description: >-
+        What a token allows, within what its user may do. `read` installs
+        packages, `publish` also uploads them, `admin` also uses this API.
+
+    Level:
+      type: string
+      enum: [read, publish, admin]
+      description: >-
+        A level of access to a package. Each includes the one before it;
+        `admin` also allows managing who has access to the package.
+
+    User:
+      type: object
+      required: [email, name, role, source, disabled, has_password, created_at, last_login_at]
+      properties:
+        email: { type: string }
+        name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        source:
+          type: string
+          enum: [local, oidc]
+          description: Where the user was first created from.
+        disabled: { type: boolean }
+        has_password: { type: boolean }
+        created_at: { type: string, format: date-time }
+        last_login_at: { type: string, format: date-time, nullable: true }
+
+    Token:
+      type: object
+      required: [id, name, user, scope, packages, created_at, expires_at, last_used_at, revoked_at]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        user: { type: string, description: The email address of the token's user. }
+        scope: { $ref: "#/components/schemas/Scope" }
+        packages:
+          type: string
+          description: The package name or pattern the token is limited to; empty means no limit.
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, nullable: true }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        revoked_at: { type: string, format: date-time, nullable: true }
+        token:
+          type: string
+          description: The secret. Present only in the answer to creating the token.
+
+    Group:
+      type: object
+      required: [name, created_at, members]
+      properties:
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        members:
+          type: array
+          description: Email addresses.
+          items: { type: string }
+
+    Grant:
+      type: object
+      required: [id, pattern, level, created_at, created_by]
+      properties:
+        id: { type: integer }
+        pattern: { type: string }
+        user: { type: string, description: Present when the grant is to a user. }
+        group: { type: string, description: Present when the grant is to a group. }
+        level: { $ref: "#/components/schemas/Level" }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+
+    AuditEvent:
+      type: object
+      required: [id, time, actor, action, target, details, request_id, remote_addr]
+      properties:
+        id: { type: integer }
+        time: { type: string, format: date-time }
+        actor:
+          type: string
+          description: An email address, `cli` for the command line, or `anonymous`.
+        action:
+          type: string
+          description: >-
+            One of `package.publish`, `publish.refuse`, `token.create`,
+            `token.revoke`, `user.create`, `user.update`, `user.password`,
+            `group.create`, `group.delete`, `group.member.add`,
+            `group.member.remove`, `grant.put`, `grant.delete`, `login`,
+            `login.fail`, `logout`.
+        target: { type: string, description: The package, user or group the event is about. }
+        details: { type: object, additionalProperties: true }
+        request_id: { type: string }
+        remote_addr:
+          type: string
+          description: The address the request came from. Behind a reverse proxy this is the proxy's address.

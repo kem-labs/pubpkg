@@ -1,0 +1,32 @@
+{{define "main"}}<main id="main">{{with .D}}
+<div class="container search-form-container">
+  <div class="search-form" aria-label="Search filters">
+    {{range .Filters}}<details class="search-form-section"{{if .Open}} open{{end}}>
+      <summary class="search-form-section-header"><span class="search-form-section-header-label">{{.Title}}</span>{{template "icon-chevron"}}</summary>
+      {{range .Options}}<a class="search-form-linked-checkbox" href="{{.Href}}" rel="nofollow" title="{{.Title}}" role="checkbox" aria-checked="{{if .Active}}true{{else}}false{{end}}"><span class="pub-checkbox-input{{if .Active}} -checked{{end}}"></span><span class="pub-checkbox-label">{{.Label}}</span></a>{{end}}
+    </details>{{end}}
+    {{if .ClearHref}}<a class="search-form-clear" href="{{.ClearHref}}">Clear filters</a>{{end}}
+  </div>
+  <div class="search-results">
+    <div class="listing-info">
+      <div class="listing-info-count"><span class="info-identifier">Results </span><span class="count">{{.Total}}</span> {{plural .Total "package" "packages"}}</div>
+      <div class="sort-control" tabindex="0">
+        <div class="info-identifier" title="{{.SortTitle}}">Sort by <span class="sort-control-selected">{{.SortLabel}}</span></div>
+        <div class="sort-control-popup">{{range .Sorts}}<a class="sort-control-option{{if .Active}} selected{{end}}" href="{{.Href}}" rel="nofollow">{{.Label}}</a>{{end}}</div>
+      </div>
+    </div>
+    <div class="packages">
+      {{range .Items}}{{template "package-item" .}}{{else}}<div class="packages-empty">
+        {{if .Unfiltered}}<p>Nothing has been published to this server yet{{if $.User}}{{else}}, or nothing that you can see without signing in{{end}}.</p>
+        {{else}}<p>No package matches <strong>{{$.Q}}</strong>.</p>
+        <p class="muted">Every word must be found in a package's name, description or README. Words such as <code>sdk:flutter</code> or <code>platform:web</code> narrow the search; the <a href="{{$.Base}}/help#search">help page</a> lists them.</p>
+        {{if .UpstreamHref}}<p>This server only lists the packages published to it. <a href="{{.UpstreamHref}}" rel="noreferrer">Search for “{{.Text}}” on {{.UpstreamName}}</a>.</p>{{end}}{{end}}
+      </div>{{end}}
+    </div>
+    {{if gt .Pages 1}}<ul class="pagination">
+      {{range .PageLinks}}<li class="{{if .Disabled}}-disabled{{end}}{{if .Active}}-active{{end}}">{{if or .Disabled .Active}}<span{{if .Active}} aria-current="page"{{end}}>{{.Label}}</span>{{else}}<a href="{{.Href}}" rel="nofollow"{{if .Aria}} aria-label="{{.Aria}}"{{end}}>{{.Label}}</a>{{end}}</li>{{end}}
+    </ul>{{end}}
+    <p class="listing-help muted">The <a href="{{$.Base}}/help#search">help page</a> explains how to narrow a search and how results are ordered.</p>
+  </div>
+</div>
+{{end}}</main>{{end}}

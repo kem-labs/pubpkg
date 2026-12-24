@@ -1,0 +1,24 @@
+# pubpkg on one machine: SQLite and a directory, both in one volume.
+# Enough for most teams. Start it with:
+#
+#   docker compose up -d
+#   docker compose exec pubpkg pubpkg user create --email you@example.com --role admin --password-stdin
+#
+# Put a reverse proxy with TLS in front of it and set PUBPKG_SERVER_PUBLIC_URL
+# to the address people use (see docs/reverse-proxy.md).
+services:
+  pubpkg:
+    build: ../../..
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      PUBPKG_SERVER_PUBLIC_URL: ${PUBPKG_SERVER_PUBLIC_URL:-http://localhost:4000}
+      # Metrics on a port that is not published; scrape it from the
+      # compose network.
+      PUBPKG_METRICS_ADDR: ":9090"
+    volumes:
+      - data:/data
+
+volumes:
+  data:

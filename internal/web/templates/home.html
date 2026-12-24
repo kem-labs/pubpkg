@@ -1,0 +1,44 @@
+{{define "main"}}<main id="main">
+<div class="banner home-banner">
+  <div class="logo">{{template "logo" .}}{{if not .Site.Logo}}<span>{{.Site.Title}}</span>{{end}}</div>
+  <form class="search-bar" action="{{.Base}}/packages" role="search">
+    <input class="input" type="search" name="q" placeholder="Search packages" autocomplete="off" autofocus aria-label="Search packages">
+    {{template "icon-search"}}
+  </form>
+  <p class="text">{{.Site.Tagline}}</p>
+</div>
+{{with .D}}
+{{if not .Total}}<div class="container home-empty">
+  <h2>No packages yet</h2>
+  <p>Nothing has been published to this server{{if $.User}}{{else}} that you can see without signing in{{end}}. To publish a package, set <code>publish_to: {{$.Base}}</code> in its <code>pubspec.yaml</code> and run <code>dart pub publish</code>. The <a href="{{$.Base}}/help">help page</a> has the details.</p>
+</div>{{end}}
+{{if .Recent}}<div class="home-block">
+  <div class="home-block-content">
+    <h1 class="home-block-title">Recently updated</h1>
+    <p class="home-block-context-info">The packages that were published to most recently.</p>
+    <div class="mini-list">{{range .Recent}}<a class="mini-list-item" href="{{.Href}}">
+      <div class="mini-list-item-body">
+        <h3 class="mini-list-item-title">{{.Name}}</h3>
+        <p class="mini-list-item-description">{{.Description}}</p>
+      </div>
+      <p class="mini-list-item-meta">{{.Version}} · {{ago .Published}}</p>
+    </a>{{end}}</div>
+    <div class="home-block-view-all"><a class="home-block-view-all-link" href="{{$.Base}}/packages?sort=updated">View all</a></div>
+  </div>
+</div>{{end}}
+{{if .Popular}}<div class="home-block -shaded">
+  <div class="home-block-content">
+    <h1 class="home-block-title">Most downloaded</h1>
+    <p class="home-block-context-info">The packages downloaded most in the past 30 days.</p>
+    <div class="mini-list">{{range .Popular}}<a class="mini-list-item" href="{{.Href}}">
+      <div class="mini-list-item-body">
+        <h3 class="mini-list-item-title">{{.Name}}</h3>
+        <p class="mini-list-item-description">{{.Description}}</p>
+      </div>
+      <p class="mini-list-item-meta">{{count .Scores.Downloads}} {{plural .Scores.Downloads "download" "downloads"}}</p>
+    </a>{{end}}</div>
+    <div class="home-block-view-all"><a class="home-block-view-all-link" href="{{$.Base}}/packages?sort=downloads">View all</a></div>
+  </div>
+</div>{{end}}
+{{end}}
+</main>{{end}}

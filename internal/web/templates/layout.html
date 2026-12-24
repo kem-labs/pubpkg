@@ -1,0 +1,60 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{if .Title}}{{.Title}} · {{end}}{{.Site.Title}}</title>
+<link rel="stylesheet" href="{{.Base}}/static/pubpkg.css?v={{.Site.Assets}}">
+<link rel="stylesheet" href="{{.Base}}/static/highlight.css?v={{.Site.Assets}}">
+{{if .Site.Branded}}<link rel="stylesheet" href="{{.Base}}/static/brand.css?v={{.Site.Assets}}">{{end}}
+<script src="{{.Base}}/static/theme.js?v={{.Site.Assets}}"></script>
+<script src="{{.Base}}/static/pubpkg.js?v={{.Site.Assets}}" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+  <a class="logo" href="{{.Base}}/" aria-label="{{.Site.Title}}: go to the start page">{{template "logo" .}}{{if not .Site.Logo}}<span>{{.Site.Title}}</span>{{end}}</a>
+  <div class="site-header-space"></div>
+  {{if .HeaderSearch}}<form class="site-header-search" action="{{.Base}}/packages" role="search">
+    <input class="site-header-search-input" type="search" name="q" placeholder="Search packages" autocomplete="off" aria-label="Search packages">
+  </form>{{end}}
+  <input class="nav-switch" type="checkbox" id="nav-switch" aria-label="Show the menu">
+  <label class="nav-hamburger" for="nav-switch" aria-hidden="true">{{template "icon-menu"}}</label>
+  <nav class="site-header-nav" aria-label="Site">
+    {{if .User}}
+      <a class="nav-main-button" href="{{.Base}}/packages">Packages</a>
+      {{if eq .User.Role "admin"}}<a class="nav-main-button" href="{{.Base}}/admin/users">Admin</a>{{end}}
+      <a class="nav-main-button" href="{{.Base}}/account">Account</a>
+      <span class="nav-account" title="Signed in as {{.User.Email}}">{{.User.Email}}</span>
+      <form method="post" action="{{.Base}}/logout">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="nav-main-button" type="submit">Sign out</button>
+      </form>
+    {{else}}
+      <a class="nav-main-button" href="{{.Base}}/login">Sign in</a>
+    {{end}}
+    <a class="nav-main-button" href="{{.Base}}/help">Help</a>
+  </nav>
+  <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch between the light and the dark theme" title="Light or dark theme">
+    <span class="icon-dark">{{template "icon-dark"}}</span><span class="icon-light">{{template "icon-light"}}</span>
+  </button>
+</header>
+{{if not (or .Landing .HeaderSearch)}}<div class="banner">
+  <div class="container">
+    <form class="search-bar" action="{{.Base}}/packages" role="search">
+      <input class="input" type="search" name="q" placeholder="Search packages" autocomplete="off" value="{{.Q}}" aria-label="Search packages">
+      {{template "icon-search"}}
+      {{if .Filters}}<button class="search-filters-toggle" type="button" data-filters-toggle aria-label="Show or hide the search filters">{{template "icon-filter"}}</button>{{end}}
+    </form>
+  </div>
+</div>{{end}}
+{{template "main" .}}
+<footer class="site-footer">
+  <a class="link" href="{{.Base}}/help">Help</a>
+  <a class="link sep" href="https://dart.dev/tools/pub/custom-package-repositories">Custom package repositories</a>
+  <a class="link sep" href="{{.Base}}/api/v1/openapi.yaml">Management API</a>
+  <span class="link sep">pubpkg {{.Site.Version}}</span>
+</footer>
+</body>
+</html>{{end}}

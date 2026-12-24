@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pubpkg — project plan</title>
+<style>
+:root{--bg:#fbfaf7;--panel:#ffffff;--ink:#1d2126;--muted:#636b74;--line:#e3e0d8;--accent:#0b6e75;--code:#f1efe9;--head:#f5f3ee}
+@media (prefers-color-scheme:dark){:root{--bg:#14171a;--panel:#1b1f23;--ink:#e6e4de;--muted:#98a1aa;--line:#2c3238;--accent:#5cc4cb;--code:#23282d;--head:#20252a}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1400px;margin:0 auto}
+nav{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;padding:28px 16px 28px 24px;border-right:1px solid var(--line);font-size:14px}
+nav .brand{font-weight:700;font-size:17px;margin-bottom:14px;display:block;color:var(--ink);text-decoration:none}
+nav a{display:block;padding:3px 8px;border-radius:5px;color:var(--muted);text-decoration:none;line-height:1.4}
+nav a.l2{color:var(--ink);font-weight:600;margin-top:10px}
+nav a.l3{padding-left:20px}
+nav a:hover{background:var(--head)}
+nav a.active{color:var(--accent);background:var(--head)}
+main{padding:36px 48px 120px;min-width:0}
+h1{font-size:34px;line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:25px;margin:56px 0 12px;padding-top:20px;border-top:1px solid var(--line);line-height:1.25}
+h3{font-size:19px;margin:32px 0 8px}
+p,ul,ol{max-width:78ch}
+li{margin:4px 0}
+a{color:var(--accent)}
+code{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:16px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;font-size:13px;overflow-wrap:normal}
+.tablewrap{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--head);font-weight:600;white-space:nowrap;position:sticky;top:0}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--head)}
+table.nohead td:first-child{font-weight:600;white-space:nowrap}
+td:first-child a{white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:0 8px;border-radius:999px;font-size:12.5px;font-weight:600;line-height:1.7;border:1px solid var(--line);white-space:nowrap}
+.m0{background:#e8e6e0;color:#3d3d3a}.m1{background:#d6ecf5;color:#0b4f6c}.m2{background:#e2dcf6;color:#43307f}
+.m3{background:#d9efdc;color:#1f5a2b}.m4{background:#fbe9c9;color:#74500a}.m5{background:#f8dcd6;color:#7c2d1f}.m6{background:#f3d9ea;color:#74245a}
+.filter{display:flex;gap:12px;align-items:center;margin-top:14px}
+.filter input{flex:1;max-width:460px;padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font:inherit;font-size:14.5px}
+.filter .count{color:var(--muted);font-size:14px}
+.lede{color:var(--muted);margin-top:0}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}main{padding:24px 18px 80px}}
+@media print{nav,.filter{display:none}.layout{display:block}main{padding:0}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav aria-label="Contents">
+<a class="brand" href="#top">pubpkg plan</a>
+<a class="l2" href="#1-review-of-unpub">1. Review of unpub</a>
+<a class="l3" href="#1-1-state-of-the-project">1.1 State of the project</a>
+<a class="l3" href="#1-2-how-it-is-built">1.2 How it is built</a>
+<a class="l3" href="#1-3-problems-found-in-the-code">1.3 Problems found in the code</a>
+<a class="l2" href="#2-goals">2. Goals</a>
+<a class="l3" href="#non-goals-for-1-0">Non-goals for 1.0</a>
+<a class="l2" href="#3-architecture">3. Architecture</a>
+<a class="l3" href="#3-1-overview">3.1 Overview</a>
+<a class="l3" href="#3-2-technology-choices">3.2 Technology choices</a>
+<a class="l3" href="#3-3-repository-layout">3.3 Repository layout</a>
+<a class="l3" href="#3-4-data-model">3.4 Data model</a>
+<a class="l2" href="#4-features">4. Features</a>
+<a class="l3" href="#4-1-pub-api">4.1 Pub API</a>
+<a class="l3" href="#4-2-publishing-pipeline">4.2 Publishing pipeline</a>
+<a class="l3" href="#4-3-authentication">4.3 Authentication</a>
+<a class="l3" href="#4-4-authorization-and-policy">4.4 Authorization and policy</a>
+<a class="l3" href="#4-5-upstream-pub-dev-handling">4.5 Upstream (pub.dev) handling</a>
+<a class="l3" href="#4-6-urls-and-reverse-proxies">4.6 URLs and reverse proxies</a>
+<a class="l3" href="#4-7-web-ui">4.7 Web UI</a>
+<a class="l3" href="#4-8-api-documentation-dartdoc">4.8 API documentation (dartdoc)</a>
+<a class="l3" href="#4-9-operations">4.9 Operations</a>
+<a class="l2" href="#5-testing">5. Testing</a>
+<a class="l2" href="#6-unpub-issues-and-pull-requests">6. unpub issues and pull requests</a>
+<a class="l3" href="#6-1-open-issues">6.1 Open issues</a>
+<a class="l3" href="#6-2-open-pull-requests">6.2 Open pull requests</a>
+<a class="l2" href="#7-milestones">7. Milestones</a>
+<a class="l3" href="#m0-foundations-done">M0 — Foundations (done)</a>
+<a class="l3" href="#m1-core-registry-v0-1-done">M1 — Core registry (v0.1) (done)</a>
+<a class="l3" href="#m2-identity-and-access-control-v0-2-done">M2 — Identity and access control (v0.2) (done)</a>
+<a class="l3" href="#m3-web-ui-v0-3-done">M3 — Web UI (v0.3) (done)</a>
+<a class="l3" href="#m4-upstream-proxy-and-cache-v0-4-done">M4 — Upstream proxy and cache (v0.4) (done)</a>
+<a class="l3" href="#m5-production-readiness-v0-5-done">M5 — Production readiness (v0.5) (done)</a>
+<a class="l3" href="#m6-extras-and-1-0-done-version-1-0-0">M6 — Extras and 1.0 (done: version 1.0.0)</a>
+<a class="l2" href="#8-decisions-to-confirm">8. Decisions to confirm</a>
+<a class="l2" href="#9-risks">9. Risks</a>
+</nav>
+<main>
+<h1 id="top">pubpkg — project plan</h1>
+<p>Status: M0 (foundations), M1 (core registry), M2 (identity and access control), M3 (web interface) and M4 (upstream proxy and cache) were built on 2026-12-23, and M5 (production readiness) on 2026-12-24. M6 (extras and 1.0) is built; this is version 1.0.0.</p>
+<p>pubpkg is a self-hosted package repository for Dart and Flutter, written in Go. It is an alternative to <a href="https://github.com/pd4d10/unpub">unpub</a> for teams that want to host private packages on their own infrastructure.</p>
+<p>This document covers what unpub does today, where it falls short, what pubpkg will do instead, and the order in which to build it.</p>
+<section id="1-review-of-unpub">
+<h2>1. Review of unpub</h2>
+<h3 id="1-1-state-of-the-project">1.1 State of the project</h3>
+<div class="tablewrap"><table class="nohead">
+<tbody>
+<tr><td>Last code commit on <code>master</code></td><td>November 2022</td></tr>
+<tr><td>Last published release</td><td>2.0.0 (mid-2021), which does not compile on Dart ≥ 2.16 without patching (#67)</td></tr>
+<tr><td>Open issues / open PRs</td><td>38 / 5</td></tr>
+<tr><td>Stars / forks</td><td>482 / 156</td></tr>
+<tr><td>License</td><td>MIT</td></tr>
+</tbody></table></div>
+<p>The project is effectively unmaintained. People are still asking whether it is usable (PR #97, 2024) and advertising replacements in its issue tracker (#103, 2026).</p>
+<h3 id="1-2-how-it-is-built">1.2 How it is built</h3>
+<p>unpub is about 1,750 lines of Dart in four packages:</p>
+<ul>
+<li><strong><code>unpub</code></strong>: a <code>shelf</code> HTTP server in one file (<code>app.dart</code>). It has two extension points: <code>MetaStore</code> (only MongoDB is implemented) and <code>PackageStore</code> (local files, or S3 via <code>unpub_aws</code>).</li>
+<li><strong><code>unpub_web</code></strong>: an AngularDart single-page app, compiled to JavaScript and checked into the server as a Dart string literal.</li>
+<li><strong><code>unpub_auth</code></strong>: a CLI that runs a Google OAuth flow and prints an access token to pipe into <code>dart pub token add</code>.</li>
+<li><strong><code>unpub_aws</code></strong>: the S3 package store.</li>
+</ul>
+<p>Routes it serves:</p>
+<div class="tablewrap"><table class="">
+<thead><tr><th>Route</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>GET /api/packages/&lt;name&gt;</code></td><td>List versions (redirects to pub.dev if the package is unknown)</td></tr>
+<tr><td><code>GET /api/packages/&lt;name&gt;/versions/&lt;version&gt;</code></td><td>One version (deprecated in the spec)</td></tr>
+<tr><td><code>GET /packages/&lt;name&gt;/versions/&lt;version&gt;.tar.gz</code></td><td>Download</td></tr>
+<tr><td><code>GET /api/packages/versions/new</code>, <code>POST .../newUpload</code>, <code>GET .../newUploadFinish</code></td><td>Publish</td></tr>
+<tr><td><code>POST/DELETE /api/packages/&lt;name&gt;/uploaders</code></td><td>Manage uploaders</td></tr>
+<tr><td><code>GET /packages/&lt;name&gt;.json</code></td><td>Version list used by Melos</td></tr>
+<tr><td><code>GET /webapi/packages</code>, <code>GET /webapi/package/&lt;name&gt;/&lt;version&gt;</code></td><td>Web UI data</td></tr>
+<tr><td><code>GET /badge/&lt;v|d&gt;/&lt;name&gt;</code></td><td>Redirect to shields.io</td></tr>
+</tbody></table></div>
+<h3 id="1-3-problems-found-in-the-code">1.3 Problems found in the code</h3>
+<p>These come from reading the source, not only from the issue tracker.</p>
+<p><strong>Security</strong></p>
+<ul>
+<li>Reads need no authentication at all. Anyone who can reach the server can download every package.</li>
+<li>Every authenticated request calls Google's <code>tokeninfo</code> endpoint. The server cannot work without outbound access to Google, and identity is tied to Google accounts.</li>
+<li><code>unpub_auth</code> ships a Google OAuth client ID and secret, base64-encoded in source.</li>
+<li>Unknown packages are answered with a 302 to pub.dev. Older clients followed the redirect with their token attached (PR #41), and first-time publishes fail (#13, #61).</li>
+<li>Search input is interpolated into a MongoDB regex and into a field path without escaping.</li>
+<li>CORS is <code>*</code> for everything.</li>
+<li>Any authenticated Google user can publish a new package name. The only guard is an optional Dart callback (<code>uploadValidator</code>) that requires writing your own server entry point.</li>
+</ul>
+<p><strong>Correctness</strong></p>
+<ul>
+<li>The upload is buffered fully in memory, then gunzipped and untarred in memory, with no size limit.</li>
+<li>The duplicate-version check and the write are separate steps, so two concurrent publishes can both succeed.</li>
+<li>The tarball is written to storage before the metadata. A failed metadata write leaves an orphan file.</li>
+<li>Upload errors are passed to the client as a query string on a redirect (<code>newUploadFinish?error=...</code>), which produces unreadable errors (#91, #95).</li>
+<li><code>latest</code> is the highest version including pre-releases (there is a <code>TODO</code> for this). The web listing uses insertion order instead of version order.</li>
+<li>Platform tags are hardcoded guesses.</li>
+<li>Responses lack <code>archive_sha256</code>, <code>published</code>, <code>retracted</code> and <code>isDiscontinued</code>, so the client cannot verify downloads.</li>
+<li>Public URLs are derived by <code>Uri.resolve</code>, which drops subpaths and breaks when the configured origin has no scheme (#82, #86).</li>
+</ul>
+<p><strong>Operations</strong></p>
+<ul>
+<li>Requires MongoDB, through an unofficial driver that does not work with MongoDB ≥ 5.1 (#90, #93).</li>
+<li>Requires a Dart SDK on the server and a <code>pub global activate</code> install that breaks as the SDK moves (#67, #77, #92).</li>
+<li>No official Docker image, no health check, no metrics, no structured logs, no backup story.</li>
+<li>The web UI loads its stylesheet from pub.dev, so it breaks offline or whenever pub.dev changes its CSS (PR #29).</li>
+<li>The UI cannot be customised because the source of truth is a minified blob (#99).</li>
+</ul>
+</section>
+<section id="2-goals">
+<h2>2. Goals</h2>
+<ol>
+<li><strong>Full compliance with the <a href="https://github.com/dart-lang/pub/blob/master/doc/repository-spec-v2.md">Hosted Pub Repository Specification v2</a></strong>, verified by running the real <code>dart pub</code> and <code>flutter pub</code> clients in CI.</li>
+<li><strong>One static binary, no required services.</strong> <code>pubpkg serve</code> works with an embedded SQLite database and a local directory. PostgreSQL and S3-compatible storage are options for larger deployments.</li>
+<li><strong>Private by default.</strong> Token authentication as the spec defines it, sign-in through any OIDC provider, and per-package permissions.</li>
+<li><strong>Every open unpub issue and PR is either fixed by design or answered in the docs</strong> (section 6).</li>
+<li><strong>Usable offline and air-gapped</strong>: no runtime dependency on pub.dev, Google, shields.io or any CDN.</li>
+</ol>
+<h3 id="non-goals-for-1-0">Non-goals for 1.0</h3>
+<ul>
+<li>Being a general artifact repository (npm, Maven, and so on).</li>
+<li>Reproducing pub.dev's scoring (pana), likes and popularity.</li>
+<li>A Dart API for embedding. Extension is through configuration, webhooks and the Go interfaces.</li>
+</ul>
+</section>
+<section id="3-architecture">
+<h2>3. Architecture</h2>
+<h3 id="3-1-overview">3.1 Overview</h3>
+<pre><code>                  dart pub / flutter pub / melos / browser
+                                   |
+                        reverse proxy (optional)
+                                   |
+        +--------------------------+--------------------------+
+        |                    pubpkg (Go)                      |
+        |                                                     |
+        |  HTTP layer: pub v2 API | management API | web UI   |
+        |  middleware: request id, logging, auth, rate limit  |
+        |                                                     |
+        |  services: registry | auth | policy | upstream |    |
+        |            search | stats | audit | webhooks        |
+        |                                                     |
+        |  MetaStore           BlobStore         Identity     |
+        +-----|-------------------|-----------------|---------+
+              |                   |                 |
+     SQLite or PostgreSQL   filesystem or S3   local users, OIDC</code></pre>
+<h3 id="3-2-technology-choices">3.2 Technology choices</h3>
+<div class="tablewrap"><table class="">
+<thead><tr><th>Area</th><th>Choice</th><th>Reason</th></tr></thead>
+<tbody>
+<tr><td>Language</td><td>Go, <code>CGO_ENABLED=0</code></td><td>Static binary that runs on old distros (#6) and cross-compiles easily</td></tr>
+<tr><td>HTTP</td><td><code>net/http</code> with the standard <code>ServeMux</code></td><td>Method and wildcard routing is built in; fewer dependencies</td></tr>
+<tr><td>Default metadata store</td><td>SQLite via <code>modernc.org/sqlite</code> (pure Go)</td><td>No external service; FTS5 for search (confirm FTS5 is available in M0)</td></tr>
+<tr><td>Scalable metadata store</td><td>PostgreSQL via <code>pgx</code></td><td>Multiple replicas, managed databases</td></tr>
+<tr><td>Migrations</td><td>Embedded SQL files, applied at startup</td><td>One schema history per dialect</td></tr>
+<tr><td>Blob store</td><td>Filesystem, or S3-compatible (AWS S3, MinIO, R2, GCS interop)</td><td>Covers what <code>unpub_aws</code> did; signed-URL redirects for downloads</td></tr>
+<tr><td>Config</td><td>YAML file, <code>PUBPKG_*</code> environment variables, flags</td><td>Environment variables suit containers</td></tr>
+<tr><td>Logging / metrics</td><td><code>log/slog</code> JSON, Prometheus <code>/metrics</code>, <code>/healthz</code>, <code>/readyz</code></td><td>Standard operations tooling</td></tr>
+<tr><td>Web UI</td><td>Server-rendered <code>html/template</code>, embedded with <code>go:embed</code>, small amount of plain JS</td><td>No Node toolchain, works under a subpath, templates can be overridden (#99)</td></tr>
+<tr><td>Markdown</td><td><code>goldmark</code> + HTML sanitiser + syntax highlighting</td><td>README and changelog rendering</td></tr>
+<tr><td>Releases</td><td>GoReleaser: binaries, multi-arch image on GHCR, checksums, SBOM</td><td>Reproducible releases (#65)</td></tr>
+</tbody></table></div>
+<p>MongoDB is not supported as a store. It is the source of several unpub issues and adds an operational dependency that a package index does not need.</p>
+<h3 id="3-3-repository-layout">3.3 Repository layout</h3>
+<pre><code>cmd/pubpkg/            main, CLI commands
+internal/
+  api/pub/             spec v2 endpoints
+  api/manage/          management API (tokens, users, packages, policy)
+  web/                 UI handlers, templates, static assets
+  registry/            publish, list, download, retract, discontinue
+  archive/             tarball reading and validation
+  pubspec/             pubspec parsing and validation
+  pubsemver/           Dart-compatible version parsing and ordering
+  auth/                tokens, sessions, OIDC, local users
+  policy/              permissions and publish rules
+  upstream/            pub.dev proxy and cache
+  store/meta/          MetaStore interface, sqlite/, postgres/
+  store/blob/          BlobStore interface, fs/, s3/
+  search/  stats/  audit/  webhook/  config/  server/
+deploy/                Dockerfile, compose files, Helm chart, systemd unit
+docs/                  user and operator documentation
+e2e/                   tests that drive the real dart and flutter clients</code></pre>
+<h3 id="3-4-data-model">3.4 Data model</h3>
+<ul>
+<li><code>packages</code>: name, created/updated, discontinued flag, <code>replaced_by</code>, visibility, download count</li>
+<li><code>versions</code>: package, version, canonical version, pubspec (JSON and original YAML), readme, changelog, example, archive SHA-256 and size, uploader, published time, retracted flag. Unique on (package, canonical version).</li>
+<li><code>users</code>: email, display name, role (<code>admin</code>, <code>member</code>), source (<code>local</code>, <code>oidc</code>), disabled flag</li>
+<li><code>groups</code> and <code>group_members</code></li>
+<li><code>package_permissions</code>: package or name pattern, subject (user or group), level (<code>read</code>, <code>publish</code>, <code>admin</code>)</li>
+<li><code>tokens</code>: owner, name, SHA-256 of the token, scopes, optional package pattern, expiry, last used</li>
+<li><code>upstream_cache</code>: package, cached listing, ETag, fetched time</li>
+<li><code>download_stats</code>: package, version, day, count</li>
+<li><code>audit_log</code>: time, actor, action, target, details</li>
+<li><code>advisories</code>: package, OSV document, updated time</li>
+</ul>
+</section>
+<section id="4-features">
+<h2>4. Features</h2>
+<h3 id="4-1-pub-api">4.1 Pub API</h3>
+<ul>
+<li><code>GET /api/packages/&lt;package&gt;</code> with <code>archive_sha256</code>, <code>published</code>, <code>retracted</code>, <code>isDiscontinued</code>, <code>replacedBy</code>, <code>advisoriesUpdated</code>, and <code>ETag</code> / <code>If-None-Match</code>.</li>
+<li><code>latest</code> is the highest stable version, falling back to the highest pre-release only when no stable version exists.</li>
+<li>Publish flow: <code>GET /api/packages/versions/new</code> → multipart <code>POST</code> → <code>204</code> with <code>Location</code> → finalize <code>GET</code>. Errors are returned as <code>{&quot;error&quot;: {&quot;code&quot;, &quot;message&quot;}}</code> with a proper status, never through a redirect.</li>
+<li><code>GET /api/packages/&lt;package&gt;/advisories</code> in OSV format.</li>
+<li>Deprecated endpoints kept for old clients: <code>/api/packages/&lt;package&gt;/versions/&lt;version&gt;</code> and <code>/packages/&lt;package&gt;/versions/&lt;version&gt;.tar.gz</code>. Versions containing <code>+</code> are handled in both encoded and raw form.</li>
+<li><code>401</code> and <code>403</code> responses carry <code>WWW-Authenticate: Bearer realm=&quot;pub&quot;, message=&quot;...&quot;</code> with a link to the token page, as the spec requires. <code>403</code> is used when the token is valid but lacks permission, so the client does not delete it.</li>
+<li>Responses use <code>Content-Type: application/vnd.pub.v2+json</code>.</li>
+<li>Compatibility: <code>/packages/&lt;package&gt;.json</code> for Melos (#81). Paths under <code>/api/</code> and paths ending in <code>.json</code> never return HTML.</li>
+<li>Attestation upload (<code>attestationUrl</code>) is omitted until it is implemented, which is what the spec asks of servers that do not support it.</li>
+</ul>
+<h3 id="4-2-publishing-pipeline">4.2 Publishing pipeline</h3>
+<ol>
+<li>Authenticate and check the <code>publish</code> scope before reading the body.</li>
+<li>Stream the multipart body to a temporary file, hashing as it goes, with a configurable size limit (default 100 MiB).</li>
+<li>Read the tarball with limits on entry count, entry size and total uncompressed size. Nothing is extracted to disk.</li>
+<li>Parse and validate <code>pubspec.yaml</code>: package name, version, SDK constraints, dependency shapes.</li>
+<li>Apply publish policy (4.4).</li>
+<li>Store the blob under its content hash, then insert the version row in one transaction. The unique constraint makes a concurrent duplicate fail cleanly.</li>
+<li>Record the audit entry, update the search index, fire webhooks.</li>
+</ol>
+<p>Published versions are immutable. Admins can retract, discontinue or delete; all three are audited.</p>
+<h3 id="4-3-authentication">4.3 Authentication</h3>
+<ul>
+<li><strong>Tokens</strong>, as the spec describes: opaque, shown once, named, scoped (<code>read</code>, <code>publish</code>, <code>admin</code>), optionally limited to a package pattern, with expiry and last-used time. Only a hash is stored. Format <code>pubpkg_&lt;random&gt;</code>, within the character set the spec allows.</li>
+<li><strong>Sign-in for the web UI</strong>: local accounts (an admin is bootstrapped on first run) and any OIDC provider (Google, Microsoft Entra, Okta, Keycloak, GitLab, and so on). Access can be restricted by email domain or by a group claim. Group claims can map to pubpkg groups.</li>
+<li><strong>Users create their own tokens</strong> in the UI and paste them into <code>dart pub token add &lt;url&gt;</code>.</li>
+<li><strong>CI</strong>: service tokens used through <code>dart pub token add &lt;url&gt; --env-var NAME</code>.</li>
+<li><strong>Trusted publishing</strong> (later): accept OIDC tokens issued by GitHub Actions or GitLab CI, matched to a repository and ref, so CI needs no stored secret.</li>
+<li><strong><code>pubpkg login</code></strong> (later): a device-flow helper that obtains a token and hands it to <code>dart pub token add</code>, replacing <code>unpub_auth</code>.</li>
+</ul>
+<p>The server never calls an identity provider on the request path. Token checks are local.</p>
+<h3 id="4-4-authorization-and-policy">4.4 Authorization and policy</h3>
+<ul>
+<li><strong>Read access mode</strong>: <code>private</code> (a token is required to read; the default) or <code>public</code> (anonymous read).</li>
+<li><strong>Per-package permissions</strong> for users and groups at <code>read</code>, <code>publish</code> or <code>admin</code> level. The unpub-compatible uploader endpoints map onto these.</li>
+<li><strong>Name-pattern rules</strong>, for example "group <code>mobile</code> may publish <code>acme_*</code>". This is the declarative replacement for <code>uploadValidator</code>.</li>
+<li><strong>Publish rules</strong>: required name prefix or regex, allowed uploader domains, forbid <code>git</code> and <code>path</code> dependencies, forbid dependencies on hosts outside an allow-list, maximum archive size, forbid pre-release versions on protected packages.</li>
+<li><strong>Dependency-confusion guard</strong>: optionally refuse to publish a name that exists upstream, and always prefer the local package over upstream for a name that exists locally.</li>
+<li><strong>Validation webhook</strong>: an optional HTTP call with the pubspec and uploader that can reject a publish, for rules that configuration cannot express.</li>
+</ul>
+<h3 id="4-5-upstream-pub-dev-handling">4.5 Upstream (pub.dev) handling</h3>
+<p>Configured by <code>upstream.mode</code>:</p>
+<div class="tablewrap"><table class="">
+<thead><tr><th>Mode</th><th>Behaviour for packages not hosted locally</th></tr></thead>
+<tbody>
+<tr><td><code>off</code></td><td><code>404</code>. For teams that reference pubpkg per dependency with <code>hosted:</code>.</td></tr>
+<tr><td><code>proxy</code> (default)</td><td>Fetch the listing from upstream server-side, rewrite <code>archive_url</code> to point at pubpkg, cache listings with ETag and a TTL, and cache tarballs permanently in the blob store.</td></tr>
+<tr><td><code>redirect</code></td><td>unpub's behaviour: answer with a <code>302</code> to upstream. Not recommended.</td></tr>
+</tbody></table></div>
+<p>Proxy mode lets teams set <code>PUB_HOSTED_URL</code> to pubpkg and get private packages and pub.dev packages from one place (#32, #62). Client tokens are never forwarded upstream. The upstream URL is fixed in configuration, so it cannot be used to make the server fetch arbitrary hosts. <code>pubpkg mirror</code> pre-fetches a list of packages, or the contents of a <code>pubspec.lock</code>, for air-gapped sites. An allow/deny list can restrict which upstream packages are served.</p>
+<h3 id="4-6-urls-and-reverse-proxies">4.6 URLs and reverse proxies</h3>
+<ul>
+<li><code>public_url</code> sets the external base URL, including any subpath. It is validated at startup and must be absolute with a scheme (#86).</li>
+<li>Without it, the URL is derived from <code>Forwarded</code> / <code>X-Forwarded-Proto</code> / <code>-Host</code> / <code>-Prefix</code>, and only from proxies in <code>trusted_proxies</code>.</li>
+<li>Every generated URL (archive, upload, finalize, UI links, assets) is built from that base. Subpath deployment is covered by an e2e test (#82).</li>
+<li>Optional built-in TLS from certificate files. The spec only allows tokens over HTTPS, so the docs cover TLS termination for nginx, Caddy, Traefik and Apache.</li>
+</ul>
+<h3 id="4-7-web-ui">4.7 Web UI</h3>
+<ul>
+<li>Package list and search with filters: <code>uploader:</code>, <code>dependency:</code>, SDK and platform.</li>
+<li>Package page: README, changelog, example, install snippet (with the correct <code>hosted:</code> block), versions, dependencies, dependents, uploaders, download chart, and a working download link (#79).</li>
+<li>Account page: tokens. Package admin: uploaders, retract, discontinue. Site admin: users, groups, policy, audit log, upstream cache.</li>
+<li>All CSS, fonts and scripts are embedded. Nothing loads from pub.dev or a CDN.</li>
+<li>Branding through configuration (title, logo, colours). Templates and static files can be overridden from a directory.</li>
+<li>Badges are rendered locally as SVG (<code>/badge/v/&lt;name&gt;</code>, <code>/badge/d/&lt;name&gt;</code>), keeping unpub's URLs.</li>
+<li>Platform and SDK tags are derived from the pubspec (<code>flutter.plugin.platforms</code>, SDK constraints), not guessed.</li>
+</ul>
+<h3 id="4-8-api-documentation-dartdoc">4.8 API documentation (dartdoc)</h3>
+<p>Two ways to provide docs for a version, served under <code>/documentation/&lt;package&gt;/&lt;version&gt;/</code>:</p>
+<ol>
+<li><strong>Upload from CI</strong>: <code>pubpkg docs upload</code> sends the output of <code>dart doc</code>. No code runs on the server. Built first.</li>
+<li><strong>Server-side generation</strong>: an optional worker that runs <code>dart doc</code> in an isolated container when a Dart SDK is configured. Built later, off by default.</li>
+</ol>
+<h3 id="4-9-operations">4.9 Operations</h3>
+<ul>
+<li><code>pubpkg serve</code>, <code>pubpkg admin ...</code> (users, tokens, packages), <code>pubpkg mirror</code>, <code>pubpkg backup</code> / <code>restore</code>, <code>pubpkg doctor</code>, <code>pubpkg version</code>.</li>
+<li>Docker image (non-root, minimal base), compose examples (single node; PostgreSQL + MinIO), Helm chart, systemd unit.</li>
+<li>Graceful shutdown, request timeouts, rate limiting on sign-in and token endpoints.</li>
+<li>Webhooks on publish, retract and discontinue, with a Slack-compatible format.</li>
+<li>Download statistics buffered in memory and flushed in batches.</li>
+</ul>
+</section>
+<section id="5-testing">
+<h2>5. Testing</h2>
+<ul>
+<li><strong>Unit tests</strong> for <code>pubsemver</code> (ported from the cases in Dart's <code>pub_semver</code>), pubspec parsing, archive validation, policy evaluation and URL building.</li>
+<li><strong>Store contract tests</strong>: one suite run against SQLite, PostgreSQL, filesystem and MinIO.</li>
+<li><strong>End-to-end tests with real clients</strong>: <code>dart pub publish</code>, <code>get</code>, <code>upgrade</code>, <code>token add</code>, <code>flutter pub get</code> and <code>melos publish</code> against a running server. Matrix: the oldest supported Dart SDK, current stable, beta.</li>
+<li><strong>Proxy tests</strong>: the same e2e suite behind nginx at a subpath and with TLS.</li>
+<li><strong>Fuzzing</strong> of the tarball, pubspec and version parsers.</li>
+<li><strong>Regression tests named after unpub issues</strong>, one per row in section 6 that describes a bug.</li>
+<li><strong>Upstream tests</strong> against a fake pub.dev, plus a small scheduled job against the real one.</li>
+<li>CI: <code>go vet</code>, <code>staticcheck</code>, <code>govulncheck</code>, race detector, coverage.</li>
+</ul>
+<p>Supported clients: Dart 2.19 and later (token authentication arrived in 2.15), with Dart 3.x as the main target. Confirm the lower bound in M1 once the e2e matrix runs.</p>
+</section>
+<section id="6-unpub-issues-and-pull-requests">
+<h2>6. unpub issues and pull requests</h2>
+<p>Every issue and PR open on 2026-12-23. "By design" means the architecture removes the cause; the milestone says when it lands.</p>
+<h3 id="6-1-open-issues">6.1 Open issues</h3>
+<div class="filter"><input type="search" placeholder="Filter rows (number, word, or milestone such as M1)" aria-label="Filter rows"><span class="count"></span></div>
+<div class="tablewrap"><table class="filterable">
+<thead><tr><th>#</th><th>Title (short)</th><th>Cause</th><th>pubpkg answer</th><th>Milestone</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/103">#103</a></td><td>Project looks unmaintained</td><td>No maintenance</td><td>An actively released alternative with automated releases</td><td><span class="chip m0">M0</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/99">#99</a></td><td>Can I modify the UI?</td><td>UI is a compiled blob</td><td>Readable templates, override directory, branding config</td><td><span class="chip m3">M3</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/95">#95</a></td><td>Upload fails: "Bad multipart ending"</td><td>Fragile multipart parsing; error hidden in a redirect</td><td>Standard multipart reader, streamed; direct error responses; regression test</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/93">#93</a></td><td>"Accessing MongoDB over HTTP on the native driver port"</td><td>Outdated unofficial MongoDB driver</td><td>No MongoDB</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/92">#92</a></td><td><code>make build</code> fails, missing <code>pub</code> binary</td><td>Build depends on old Dart tooling</td><td>Prebuilt binaries and image; <code>go build</code> from source</td><td><span class="chip m0">M0</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/91">#91</a></td><td><code>newUploadFinish?error=HandshakeException</code></td><td>Probably the server-side call to Google or storage failing during upload (not confirmed in the issue)</td><td>No external call on the request path; errors returned directly</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/90">#90</a></td><td>Publish fails on MongoDB 6</td><td>Legacy opcodes removed in MongoDB 5.1</td><td>No MongoDB</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/88">#88</a></td><td>Provide your own OAuth provider</td><td>Google is hardcoded</td><td>Generic OIDC</td><td><span class="chip m2">M2</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/87">#87</a></td><td>Automatic API documentation</td><td>Not implemented</td><td>dartdoc upload, and optional generation on the server</td><td><span class="chip m6">M6</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/86">#86</a></td><td>"Cannot use origin without a scheme"</td><td><code>--proxy-origin</code> accepted without a scheme</td><td><code>public_url</code> validated at startup</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/82">#82</a></td><td>Reverse proxy does not work for a subpath</td><td>URLs and assets assume <code>/</code></td><td>Base path applied to every URL and asset; e2e test at a subpath</td><td><span class="chip m1">M1</span> (API), <span class="chip m3">M3</span> (UI)</td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/81">#81</a></td><td>Melos publish fails with HTML response</td><td>Probably <code>/packages/&lt;name&gt;.json</code> falling through to the HTML page (not confirmed in the issue)</td><td>Endpoint implemented; JSON paths never return HTML; Melos in the e2e matrix</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/79">#79</a></td><td>Download button gives a wrong link</td><td>UI builds the wrong URL</td><td>UI uses <code>archive_url</code>; UI test</td><td><span class="chip m3">M3</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/77">#77</a></td><td><code>unpub --database</code> crashes</td><td><code>pub global run</code> failure in the Dart tooling</td><td>No Dart runtime needed</td><td><span class="chip m0">M0</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/69">#69</a></td><td>Publish fails, connection refused</td><td>Upload URL built from the wrong host</td><td><code>public_url</code> and trusted forwarded headers</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/67">#67</a></td><td><code>String?</code> compile error</td><td>Release incompatible with newer Dart</td><td>Compiled binary</td><td><span class="chip m0">M0</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/65">#65</a></td><td>Pre-release on pub.dev?</td><td>No release cadence</td><td>Tagged, automated releases</td><td><span class="chip m0">M0</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/62">#62</a></td><td>Package caching</td><td>Not implemented</td><td>Upstream proxy with cache; <code>mirror</code> for offline</td><td><span class="chip m4">M4</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/61">#61</a></td><td>New package upload returns 401</td><td>Unknown package redirected to pub.dev</td><td>API never redirects to upstream</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/56">#56</a></td><td>"Transfer-Encoding: Chunked on HTTP 1.0"</td><td>Dart HTTP server behind an HTTP/1.0 proxy</td><td>Go's server handles HTTP/1.0; downloads send <code>Content-Length</code>; nginx e2e test</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/55">#55</a></td><td>Fine-grained access permissions</td><td>Not implemented</td><td>Roles, groups, per-package and pattern permissions, private read mode</td><td><span class="chip m2">M2</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/54">#54</a></td><td>Auth by package name and version</td><td>Not implemented</td><td>Package-pattern permissions and token scopes; pre-release rules</td><td><span class="chip m2">M2</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/52">#52</a></td><td>Temporary auth solution for Dart 2.15</td><td>Workaround CLI</td><td>Native token authentication</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/49">#49</a></td><td>Dart 2.15 does not send OAuth credentials</td><td>Client change</td><td>Native token authentication</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/45">#45</a></td><td>unpubd installer</td><td>Hard to install</td><td>Single binary, image, compose, Helm</td><td><span class="chip m0">M0</span>, <span class="chip m5">M5</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/44">#44</a></td><td>Documentation on how to use it</td><td>Thin docs</td><td>Quick start, publishing guide, consuming guide</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/40">#40</a></td><td>Difference from pub_server?</td><td>Question</td><td>Comparison page in docs</td><td><span class="chip m5">M5</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/39">#39</a></td><td>How to use it on the client side</td><td>Thin docs</td><td>Client guide; install snippet on every package page</td><td><span class="chip m1">M1</span>, <span class="chip m3">M3</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/37">#37</a></td><td>"missing authorization header"</td><td>Auth flow broken after client change</td><td>Native tokens; <code>401</code> message says how to get one</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/36">#36</a></td><td>Token auth for third-party repositories</td><td>Not implemented</td><td>Implemented as the spec describes</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/32">#32</a></td><td>Cache/proxy upstream dependencies</td><td>Not implemented</td><td>Upstream proxy with <code>archive_url</code> rewriting, as the issue proposes</td><td><span class="chip m4">M4</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/25">#25</a></td><td><code>RangeError</code> on publish</td><td>Empty or invalid gzip body not checked</td><td>Archive validation with a clear error; fuzz tests</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/24">#24</a></td><td><code>fold</code> called on null</td><td>No multipart file part found</td><td>Missing <code>file</code> part returns <code>400</code> with a message</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/13">#13</a></td><td>Upload returns 302</td><td>Unknown package redirected to pub.dev</td><td>API never redirects to upstream</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/8">#8</a></td><td>Fork pub-dev and self-host it?</td><td>Question</td><td>Comparison page in docs</td><td><span class="chip m5">M5</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/6">#6</a></td><td>Deploy on CentOS 6?</td><td>Dart runtime needs a newer glibc</td><td>Static binary with no libc dependency</td><td><span class="chip m0">M0</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/5">#5</a></td><td>Who's using unpub?</td><td>Community thread</td><td><code>ADOPTERS.md</code></td><td><span class="chip m5">M5</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/issues/1">#1</a></td><td>Fix Travis build</td><td>Stale CI</td><td>GitHub Actions from the first commit</td><td><span class="chip m0">M0</span></td></tr>
+</tbody></table></div>
+<h3 id="6-2-open-pull-requests">6.2 Open pull requests</h3>
+<div class="filter"><input type="search" placeholder="Filter rows (number, word, or milestone such as M1)" aria-label="Filter rows"><span class="count"></span></div>
+<div class="tablewrap"><table class="filterable">
+<thead><tr><th>#</th><th>Title</th><th>pubpkg answer</th><th>Milestone</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/pd4d10/unpub/pull/101">#101</a></td><td>Add Dockerfile and docker-compose</td><td>Official multi-arch image and compose files</td><td><span class="chip m0">M0</span>, <span class="chip m5">M5</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/pull/97">#97</a></td><td>Update deps for newer MongoDB</td><td>No MongoDB</td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/pull/89">#89</a></td><td>Custom OAuth provider, with an allow/deny hook per request</td><td>Generic OIDC plus the policy engine</td><td><span class="chip m2">M2</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/pull/41">#41</a></td><td>Make upstream optional</td><td><code>upstream.mode: off</code></td><td><span class="chip m1">M1</span></td></tr>
+<tr><td><a href="https://github.com/pd4d10/unpub/pull/29">#29</a></td><td>Fix header whitespace by serving the stylesheet locally</td><td>All assets embedded</td><td><span class="chip m3">M3</span></td></tr>
+</tbody></table></div>
+</section>
+<section id="7-milestones">
+<h2>7. Milestones</h2>
+<p>Each milestone ends in a tagged release that is usable on its own.</p>
+<h3 id="m0-foundations-done">M0 — Foundations (done)</h3>
+<ul>
+<li>Repository scaffold, license, contribution guide, code of conduct, security policy.</li>
+<li>CI (lint, test, race, vulnerability check), GoReleaser producing binaries, and a release workflow that builds the image. The workflows have not run yet because the repository is not on GitHub.</li>
+<li>Config loading, logging, HTTP server skeleton, health endpoints.</li>
+<li><code>MetaStore</code> and <code>BlobStore</code> interfaces with SQLite and filesystem implementations and contract tests.</li>
+<li><code>pubsemver</code> package with ported tests.</li>
+</ul>
+<h3 id="m1-core-registry-v0-1-done">M1 — Core registry (v0.1) (done)</h3>
+<ul>
+<li>Spec v2 list, download and publish, including <code>archive_sha256</code>, ETags and the deprecated endpoints.</li>
+<li>Archive and pubspec validation; atomic publish.</li>
+<li>Token authentication with tokens created from the CLI; <code>private</code> and <code>public</code> read modes.</li>
+<li><code>public_url</code>, forwarded headers, subpath support for the API.</li>
+<li><code>upstream.mode</code> <code>off</code> and <code>redirect</code>.</li>
+<li>Melos endpoint.</li>
+<li>e2e suite with real Dart and Flutter clients, including reverse-proxy and subpath runs.</li>
+<li>Quick-start, publishing, client and reverse-proxy docs.</li>
+</ul>
+<p>Notes on what was built:</p>
+<ul>
+<li><strong>Upload errors arrive at the finalize step.</strong> The dart client shows a server's message only for the finalize request; an error on the upload itself reaches the user as a bare "Failed to upload the package." So a refused upload (too large, empty) is answered with 204 and its reason is stored for the finalize request to report.</li>
+<li><strong>Any <code>publish</code> token may publish any package.</strong> This was true of M1 only; M2 added ownership and per-package permissions.</li>
+<li><strong>Package names are strict:</strong> lowercase letters, digits and underscores, at most 64 characters, not a Dart reserved word.</li>
+<li><strong><code>upstream.mode</code> defaulted to <code>off</code></strong> until the caching proxy of M4 existed; since M4 the default is <code>proxy</code>, as section 8 proposed.</li>
+<li><strong>Example files are not extracted</strong> from archives yet; that moves to M3 with the web interface that shows them.</li>
+<li><strong>nginx and Melos are part of the e2e suite.</strong> Real nginx 1.31 runs in front of the server in three setups: at the root with <code>public_url</code>, under a path passed through unchanged, and under a path stripped by nginx with forwarding headers. Melos 8 lists unpublished packages and publishes a workspace, at the root and under a path. Melos 8 uses the standard <code>/api/packages/&lt;package&gt;</code> endpoint and the <code>dart pub</code> token store; the older <code>/packages/&lt;package&gt;.json</code> endpoint is kept for tools that still use it and is covered by Go tests only.</li>
+</ul>
+<h3 id="m2-identity-and-access-control-v0-2-done">M2 — Identity and access control (v0.2) (done)</h3>
+<ul>
+<li>Users, groups, roles; local accounts and OIDC sign-in; sessions with CSRF protection.</li>
+<li>Management API for tokens, users, groups and permissions, with an OpenAPI description.</li>
+<li>Per-package and pattern permissions; unpub-compatible uploader endpoints.</li>
+<li>Publish rules, dependency-confusion guard, validation webhook.</li>
+<li>Audit log.</li>
+<li>A minimal token page so users can sign in and create a token.</li>
+</ul>
+<p>Notes on what was built:</p>
+<ul>
+<li><strong>The first publisher owns the package.</strong> They get an <code>admin</code> grant in the same transaction as the publish, so two people racing to create one package cannot both become owners. <code>auth.create_packages</code> chooses between <code>members</code> (any user may create, the default) and <code>granted</code> (a grant must already cover the name).</li>
+<li><strong>Three read modes:</strong> <code>public</code>, <code>private</code> (any token) and <code>restricted</code> (a grant per package).</li>
+<li><strong>Grants</strong> go to a user or a group, at <code>read</code>, <code>publish</code> or <code>admin</code> level, on a package name or a pattern with <code>*</code>. Patterns are deliberately simple; they are not regular expressions.</li>
+<li><strong>Tokens belong to users</strong> and are capped by what the user may do, by a scope (<code>read</code>, <code>publish</code>, <code>admin</code>) and optionally by a package pattern. Existing M1 tokens are migrated: one user per distinct token owner.</li>
+<li><strong>An uploader is a package administrator.</strong> The uploader endpoints give and remove an <code>admin</code> grant on the one package. The user must already exist.</li>
+<li><strong>Administration is the CLI and the management API.</strong> <code>pubpkg user</code>, <code>group</code>, <code>grant</code> and <code>token</code> commands, and <code>/api/v1</code> with a handwritten OpenAPI file that a test keeps in step with the routes. The web pages cover sign-in, a person's own tokens and their password; the administration pages are M3.</li>
+<li><strong>Managing needs the <code>admin</code> scope.</strong> A <code>publish</code> token cannot change who has access, even for a package its user administers.</li>
+<li><strong>OIDC accounts are matched by email address.</strong> A sign-in is refused when the provider reports the address as unverified. <code>admin_groups</code> and <code>sync_groups</code> let roles and group membership follow the provider; groups are never created automatically.</li>
+<li><strong>The upstream name check and the webhook fail closed:</strong> when either cannot be reached, the publish is refused. The name check applies to new package names only.</li>
+<li><strong>Refusals are answered with 400, not 502,</strong> when an outside check could not be made, because the dart client retries 5xx answers.</li>
+<li><strong>Password sign-in is rate limited in memory,</strong> per account and per client address. Since M5 the counts are kept in the database, so they hold across processes and restarts.</li>
+<li><strong><code>pubpkg login</code></strong> (the device-flow helper of section 4.3) stays in M6; the account page shows the <code>dart pub token add</code> command instead.</li>
+<li><strong>e2e additions:</strong> ownership and refusals as the dart client shows them, restricted read through a group set up over the management API, publish rules, the pub.dev name check, the webhook, and browser sign-in under a path behind a proxy. OIDC is tested against a pretend provider in Go tests, not against a real one.</li>
+</ul>
+<h3 id="m3-web-ui-v0-3-done">M3 — Web UI (v0.3) (done)</h3>
+<ul>
+<li>Package list, search, package page, versions, account and admin pages.</li>
+<li>Markdown rendering, local badges, branding and template overrides.</li>
+<li>Search index (FTS5) and derived tags.</li>
+<li>Download statistics.</li>
+</ul>
+<p>Notes on what was built:</p>
+<ul>
+<li><strong>The pages follow pub.dev's layout</strong> for the start page, the list with its filters and the package page with its tabs and information column, in a stylesheet written for pubpkg. Nothing is loaded from pub.dev or any other site (PR #29), system fonts stand in for Google Sans, and the Dart and pub.dev logos are not used. Light and dark themes, and a layout for phones.</li>
+<li><strong>Versions and downloads replace likes and points.</strong> pub.dev's scores come from its own analysis and community; the score box shows the number of versions and the downloads of the past 30 days.</li>
+<li><strong>SDK and platform labels are derived without a Dart SDK:</strong> from <code>platforms:</code> in the pubspec, from a plugin's declared platforms, and for Dart packages from the <code>dart:</code> libraries that <code>lib/</code> imports. The license is recognised from the text of the license file.</li>
+<li><strong>Search</strong> is SQLite FTS5 over the name, description and the latest README, with <code>sdk:</code>, <code>platform:</code>, <code>topic:</code>, <code>dependency:</code>, <code>license:</code>, <code>uploader:</code> and <code>is:plugin</code> filters. What a person may not read is absent from results and counts, and its page is the same "not found" as for a package that does not exist.</li>
+<li><strong>Download counts</strong> are per day and version, buffered in memory and written every ten seconds and at shutdown. Nothing about who downloaded is stored.</li>
+<li><strong>Markdown</strong> is rendered with goldmark and filtered with bluemonday; code is highlighted with chroma. The pages run under a content security policy without inline script or style.</li>
+<li><strong>Browsers can download</strong> archives with their session (#79), and every address in a page is built from the public base URL, which an e2e test checks behind nginx under a path (#82).</li>
+<li><strong>Branding</strong> (#99): <code>ui.title</code>, <code>ui.logo</code>, <code>ui.colors</code>, and directories whose templates and static files replace the built-in ones. A replacement that does not parse stops the server at start.</li>
+<li><strong>Administration pages</strong> for users, groups, access and the audit log, and an Admin tab on each package for the people who administer it.</li>
+<li><strong>Upgrading</strong> from an M2 database reads each archive once in the background to fill in examples, licenses and labels.</li>
+<li><strong>Not in this milestone:</strong> the buttons to retract and discontinue on a package's Admin tab. They come with the retraction feature itself.</li>
+</ul>
+<h3 id="m4-upstream-proxy-and-cache-v0-4-done">M4 — Upstream proxy and cache (v0.4) (done)</h3>
+<ul>
+<li><code>upstream.mode: proxy</code> with listing and tarball caches.</li>
+<li><code>pubpkg mirror</code>, allow/deny lists, cache management in the admin UI.</li>
+<li>Advisories endpoint, passing through upstream advisories for cached packages.</li>
+</ul>
+<p>Notes on what was built:</p>
+<ul>
+<li><strong><code>proxy</code> is now the default mode</strong> (#32, #62). A client whose <code>PUB_HOSTED_URL</code> names pubpkg gets private and public packages from it; <code>archive_url</code> is rewritten to this server, so <code>pubspec.lock</code> names nothing else. <code>off</code> and <code>redirect</code> remain.</li>
+<li><strong>Hosted names always win.</strong> A package hosted here is never looked up upstream, not even for a version it lacks.</li>
+<li><strong>The cache:</strong> a list of versions is served for <code>upstream.cache_ttl</code> (10 minutes) and then revalidated with its ETag; archives are fetched on first download, checked against the SHA-256 of the list, and kept in blob storage under <code>upstream/</code>; "no such package" is believed for at most a minute. Concurrent requests for the same thing share one fetch.</li>
+<li><strong>When upstream is away,</strong> cached packages keep being served, uncached ones answer 502 (which the dart client retries), and upstream is left alone for 30 seconds after a failure.</li>
+<li><strong><code>upstream.offline</code></strong> serves only the cache. <strong><code>pubpkg mirror</code></strong> fills it from one or more <code>pubspec.lock</code> files, checking the lock file's checksums, or by package name and version. Named packages are copied without their dependencies; a lock file is the way to copy everything a build needs.</li>
+<li><strong>Safety:</strong> the upstream address is fixed in configuration; archives are fetched only from its host or <code>upstream.archive_hosts</code>; redirects to other hosts, or from https to http, are refused; client tokens and cookies are never forwarded; only the package name and <code>pubpkg/&lt;version&gt;</code> are sent.</li>
+<li><strong><code>upstream.allow</code> and <code>upstream.deny</code></strong> decide which names may come from upstream. Denying the team's own prefix closes dependency confusion and keeps private names from being sent upstream; the documentation says so prominently.</li>
+<li><strong>Reading upstream packages</strong> follows <code>auth.read</code>. A token limited to some packages may read them too, since they are public.</li>
+<li><strong>Advisories:</strong> <code>GET /api/packages/&lt;package&gt;/advisories</code> passes upstream's document through and caches it; packages hosted here have none.</li>
+<li><strong>Cache management:</strong> an Upstream cache page for administrators (list, totals, check now, remove, fetch by name) and <code>GET/DELETE /api/v1/upstream/packages</code> and <code>POST .../refresh</code> in the management API, all audited.</li>
+<li><strong>Tested with the real client:</strong> e2e scenarios put one pubpkg behind another as upstream, stop the upstream, fill an offline server from a lock file, and run the default configuration against pub.dev itself.</li>
+<li><strong>Not in this milestone:</strong> an upstream that needs a token; automatic eviction (the cache grows until an administrator removes packages); pages and download counts for upstream packages; resolving the dependencies of packages named to <code>mirror</code>.</li>
+</ul>
+<h3 id="m5-production-readiness-v0-5-done">M5 — Production readiness (v0.5) (done)</h3>
+<ul>
+<li>PostgreSQL and S3 stores, signed-URL downloads.</li>
+<li>Metrics, rate limiting, backup and restore.</li>
+<li>Helm chart, compose examples, systemd unit, deployment and reverse-proxy guides.</li>
+<li>Retract, discontinue and delete; webhooks.</li>
+<li>Comparison page, <code>ADOPTERS.md</code>.</li>
+</ul>
+<p>Notes on what was built:</p>
+<ul>
+<li><strong>One SQL store, two dialects.</strong> The SQLite store became <code>internal/store/meta/sqlstore</code>, which also speaks PostgreSQL (through pgx). Statements are written once; a small dialect layer covers placeholders, full-text search (FTS5 or <code>tsvector</code>) and locking. Both run the same contract tests. A schema change needs a migration for each.</li>
+<li><strong>PostgreSQL writes one at a time.</strong> Every write transaction takes one advisory lock, so check-then-write logic behaves as it does on SQLite; reads are not affected. Migrations take a second lock, so processes that start together do not collide.</li>
+<li><strong>S3-compatible storage</strong> (minio-go): streaming uploads, a key prefix, path-style addressing, credentials from the configuration or the environment. <code>/readyz</code> checks that the bucket is there.</li>
+<li><strong>Signed URLs</strong> (<code>storage.s3.signed_urls</code>): the server checks access, counts the download, and redirects to a URL that works for <code>signed_url_ttl</code>. The client's token is not sent to storage. Upstream archives are still served by pubpkg. If signing fails the archive is served directly.</li>
+<li><strong>Retract, discontinue, delete:</strong> on the package Admin tab, with <code>pubpkg package ...</code>, and in the management API. Retracting and discontinuing need a package administrator; deleting needs a server administrator. A deleted version number is remembered and never accepted again; deleting the last version deletes the package; deleting a package frees its name and removes access given to it by name.</li>
+<li><strong>Event webhooks</strong> (<code>webhooks:</code> in the configuration): <code>package.published</code>, <code>version.retracted</code>, <code>version.restored</code>, <code>package.discontinued</code>, <code>package.restored</code>, <code>version.deleted</code>, <code>package.deleted</code>. Signed with HMAC-SHA256, delivered in order per receiver, retried three times, never following redirects. The queue is in memory.</li>
+<li><strong>Metrics</strong> in the Prometheus format on their own listener (<code>metrics.addr</code>), never on the public one. Routes are labelled by pattern, so no package name becomes a label.</li>
+<li><strong>Rate limit</strong> (<code>server.rate_limit</code>): a token bucket per client address, in memory per process; 429 with <code>Retry-After</code>; health endpoints exempt.</li>
+<li><strong>Client addresses behind proxies.</strong> With <code>server.trusted_proxies</code>, the audit log, rate limit and sign-in limits use the last <code>X-Forwarded-For</code> address that is not a trusted proxy.</li>
+<li><strong>Sign-in limits are shared:</strong> failed attempts are counted in the database (keys hashed), falling back to memory when it cannot be reached.</li>
+<li><strong><code>pubpkg backup</code> and <code>pubpkg restore</code>:</strong> one tar file with a consistent SQLite snapshot and every archive, made while the server runs. Restore never overwrites and checks that every version has its archive. PostgreSQL and S3 are left to their own tools; <code>--storage-only</code> and <code>--database-only</code> cover mixed setups.</li>
+<li><strong>Deployment files</strong> in <code>deploy/</code>: two compose examples (SQLite; PostgreSQL with MinIO), a hardened systemd unit, and a Helm chart that refuses more than one replica without PostgreSQL and S3.</li>
+<li><strong>Docs:</strong> deployment, storage, operations, webhooks, managing packages, and a comparison with unpub, pub_server, pub-dev, git dependencies and general artifact repositories (#40, #8); <code>ADOPTERS.md</code> (#5).</li>
+<li><strong>Tested with the real client:</strong> retraction (a new resolution avoids the version; a locked one keeps it with a warning), discontinuation, deletion and the refusal to republish, and S3 storage with and without signed URLs against an in-process S3 stand-in.</li>
+<li><strong>Run against the real things:</strong> the store contract tests pass on PostgreSQL 17 and on MinIO, and an e2e scenario runs two pubpkg processes on one database and one bucket with the dart client (publish through one, install through the other with a signed URL, retract, search, back up the bucket). That scenario needs <code>PUBPKG_E2E_POSTGRES_URL</code> and the <code>PUBPKG_TEST_S3_*</code> variables and is skipped without them. The first run on PostgreSQL found one bug, in the search ranking weights.</li>
+<li><strong>Not verified in this milestone:</strong> the Helm chart, compose files and systemd unit have not been run; Amazon S3 itself and PostgreSQL versions other than 17 have not been tried.</li>
+<li><strong>Not in this milestone:</strong> moving an existing SQLite database to PostgreSQL; a rate limit shared between processes; webhook deliveries that survive a restart; signed URLs for upstream archives; an official published image (the compose files build from source).</li>
+</ul>
+<h3 id="m6-extras-and-1-0-done-version-1-0-0">M6 — Extras and 1.0 (done: version 1.0.0)</h3>
+<ul>
+<li>dartdoc upload and hosting, and optional generation on the server (done).</li>
+<li>Trusted publishing from GitHub Actions and GitLab CI (done).</li>
+<li><code>pubpkg login</code> with the device flow (done).</li>
+<li>Load test, upgrade guide, stability statement, security review (done).</li>
+<li>Attestation upload and verification (not built; after 1.0).</li>
+</ul>
+<p>Notes on what was built:</p>
+<ul>
+<li><strong>Trusted publishing</strong> (<code>publish.trusted</code>): a CI job's OpenID Connect identity token is accepted as a bearer token. The signature is checked against the issuer's keys, then audience, expiry and every claim of a rule (with <code>*</code> wildcards). A match acts as the rule's user with a publish credential limited to the rule's packages; the audit log records the job's claims. A rule without claims, or with a claim that matches everything, is refused at startup. Works for any issuer, tested end to end with the dart client against a stand-in issuer; not run on GitHub Actions or GitLab themselves.</li>
+<li><strong>API documentation</strong> (#87): <code>pubpkg docs upload</code> sends the output of <code>dart doc</code>; it is served under <code>/documentation/&lt;package&gt;/&lt;version&gt;/</code> (and <code>latest</code>) and linked from the package page. Archives are checked (plain files only, no escaping paths, size and count limits). Because the pages contain scripts chosen by whoever may publish, every response carries a Content Security Policy that keeps a page inside its own package's documentation and forbids popups, forms and framing; checked in a real browser, including that calling the API, opening the account page and framing it are blocked. <code>docs.enabled: false</code> turns it off.</li>
+<li><strong>Generation on the server</strong> (<code>docs.generate</code>, off by default): each published version is documented by running <code>dart pub get</code> and <code>dart doc</code> on it, one at a time, and the result is stored as an upload would be. The tools read dependencies from this server with a credential that exists only in the process. Because the tools run on what people publish, they get an environment without the server's settings, git is disabled, <code>dartdoc_options.yaml</code> is removed (it can make dartdoc run programs), and versions with git, path or foreign-host dependencies are skipped. It is not a sandbox, and the guide says so. Tested end to end with the real <code>dart doc</code> on a package with a private dependency; Flutter packages are covered by unit tests with stand-in tools only.</li>
+<li><strong><code>pubpkg login</code></strong> replaces <code>unpub_auth</code> with the device flow of section 4.3: the command shows a code, a signed-in person approves it on <code>/device</code> and chooses read or publish, and the command receives a token, which it hands to <code>dart pub token add</code> (or <code>flutter</code>). Only a browser session can approve, never a token; the admin scope is not offered; an approval yields a token exactly once; codes last ten minutes. Tested end to end with the real dart client, approving and denying.</li>
+<li><strong>Load test</strong> (<code>tools/loadtest</code>) and its result in <code>docs/operations.md</code>: on one laptop with SQLite, 268 publishes per second and about 6,000 reads per second from 64 clients, none failed, 70 MiB of memory.</li>
+<li><strong>Upgrade guide and stability statement:</strong> <code>docs/upgrading.md</code>, <code>docs/stability.md</code>. <code>CHANGELOG.md</code> starts at 1.0.0.</li>
+<li><strong>Security review:</strong> an independent read of the whole server before 1.0 confirmed the permission checks, CSRF protection, SQL, archive handling and secret storage, and found problems that were fixed: hosted documentation could install a service worker and act as the signed-in reader (now refused, and forbidden by the policy); generation read dependencies with a credential that saw everything (now the uploader's, per version, with a package cache per version); the open sign-in endpoint could fill the database (now bounded per client and overall); two outbound clients followed redirects; webhook addresses were logged in full. Known and documented: a documentation page can still imitate another page of the server, and an identity provider that says nothing about whether an email is verified is believed.</li>
+<li><strong>Attestations are left for after 1.0.</strong> The specification makes them optional and tells a server without support to omit <code>attestationUrl</code>, which pubpkg does. A server that accepts them must verify the Sigstore bundle against the trusted root, and the current Dart client (3.12) has no way to send one, so there is nothing to test against yet.</li>
+</ul>
+</section>
+<section id="8-decisions-to-confirm">
+<h2>8. Decisions to confirm</h2>
+<p>Defaults are chosen so work can start; each is cheap to change before M1.</p>
+<div class="tablewrap"><table class="">
+<thead><tr><th>Decision</th><th>Default in this plan</th><th>Alternative</th></tr></thead>
+<tbody>
+<tr><td>Go module path</td><td><code>github.com/kem-labs/pubpkg</code> (in use since M0)</td><td>Any other owner or organisation; a find-and-replace</td></tr>
+<tr><td>License</td><td>Apache-2.0 (explicit patent grant; in use since M0)</td><td>MIT, matching unpub</td></tr>
+<tr><td>Web UI</td><td>Server-rendered Go templates</td><td>A separate SPA (React or Flutter web) built into the binary</td></tr>
+<tr><td>Default upstream mode</td><td><code>proxy</code></td><td><code>off</code>, for the most locked-down default</td></tr>
+<tr><td>Default read mode</td><td><code>private</code></td><td><code>public</code>, matching unpub's behaviour</td></tr>
+<tr><td>MongoDB as a store</td><td>Not supported</td><td>Add a store if adopters ask for it</td></tr>
+<tr><td>Minimum Dart SDK tested</td><td>2.19</td><td>3.0 only</td></tr>
+</tbody></table></div>
+</section>
+<section id="9-risks">
+<h2>9. Risks</h2>
+<div class="tablewrap"><table class="">
+<thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+<tbody>
+<tr><td>Version ordering differs subtly from Dart's <code>pub_semver</code></td><td>Port its test cases; compare <code>latest</code> against pub.dev for a sample of real packages</td></tr>
+<tr><td>Client behaviour differs across Dart SDK versions</td><td>SDK matrix in e2e from M1</td></tr>
+<tr><td>Pure-Go SQLite performance under concurrent publishes</td><td>WAL mode, single writer, benchmark in M0; PostgreSQL for heavy use</td></tr>
+<tr><td>Upstream proxy turns the server into a large cache</td><td>Size limits, eviction for upstream tarballs, allow-lists</td></tr>
+<tr><td>Server-side dartdoc runs untrusted package code</td><td>Upload-from-CI first; server-side generation isolated and off by default</td></tr>
+<tr><td>Scope: seven milestones is a lot</td><td>Each milestone ships alone; M1 + M2 already replace unpub</td></tr>
+</tbody></table></div>
+</section>
+</main>
+</div>
+<script>
+document.querySelectorAll('.filter').forEach(function(box){
+  var input=box.querySelector('input'),count=box.querySelector('.count');
+  var table=box.nextElementSibling.querySelector('table');
+  var rows=[].slice.call(table.tBodies[0].rows);
+  function run(){
+    var q=input.value.trim().toLowerCase(),shown=0;
+    rows.forEach(function(r){var ok=!q||r.textContent.toLowerCase().indexOf(q)>-1;r.style.display=ok?'':'none';if(ok)shown++;});
+    count.textContent=shown+' of '+rows.length+' rows';
+  }
+  input.addEventListener('input',run);run();
+});
+var links=[].slice.call(document.querySelectorAll('nav a[href^="#"]'));
+var targets=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+function spy(){
+  var idx=-1;
+  targets.forEach(function(t,i){if(t&&t.getBoundingClientRect().top<120)idx=i;});
+  links.forEach(function(a,i){a.classList.toggle('active',i===idx);});
+}
+document.addEventListener('scroll',spy,{passive:true});spy();
+</script>
+</body>
+</html>
