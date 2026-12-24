@@ -24,7 +24,7 @@ docker compose up -d
 docker compose exec pubpkg pubpkg user create --email you@example.com --role admin --password-stdin
 ```
 
-[`deploy/compose/postgres-s3`](../deploy/compose/postgres-s3/compose.yaml) runs pubpkg with PostgreSQL and MinIO. Copy `.env.example` to `.env` and change every password first. It is a starting point: in production, point pubpkg at the database and object storage your organisation already runs.
+[`deploy/compose/postgres-s3`](../deploy/compose/postgres-s3/compose.yaml) runs pubpkg with PostgreSQL and an S3-compatible server (Versity S3 Gateway). Copy `.env.example` to `.env` and change every password first. It is a starting point: in production, point pubpkg at the database and object storage your organisation already runs.
 
 Both publish the port on `127.0.0.1` only. Put your reverse proxy in front.
 

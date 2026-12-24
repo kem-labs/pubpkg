@@ -160,7 +160,7 @@ sdks:
 		t.Errorf("missing things: %d\n%s\n%s", code, stdout, stderr)
 	}
 
-	if code, _, stderr = pubpkg("mirror", "--lockfile", filepath.Join(dir, "missing.lock")); code != 1 || !strings.Contains(stderr, "no such file") {
+	if code, _, stderr = pubpkg("mirror", "--lockfile", filepath.Join(dir, "missing.lock")); code != 1 || !strings.Contains(stderr, "pubpkg mirror: open ") || !strings.Contains(stderr, "missing.lock") {
 		t.Errorf("a lock file that is not there: %d %q", code, stderr)
 	}
 	notLock := filepath.Join(dir, "notes.txt")

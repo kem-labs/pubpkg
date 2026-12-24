@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -229,7 +230,8 @@ func TestOperating(t *testing.T) {
 	if code, _, stderr := pubpkg("backup", backupFile); code == 0 || !strings.Contains(stderr, "exists") {
 		t.Errorf("a backup over an existing file: %d %q", code, stderr)
 	}
-	if st, err := os.Stat(backupFile); err != nil || st.Mode().Perm() != 0o600 {
+	// Windows has no permission bits to check.
+	if st, err := os.Stat(backupFile); err != nil || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o600) {
 		t.Errorf("the backup file: %v, %v", st, err)
 	}
 

@@ -18,7 +18,8 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: stable
+          check-latest: true
       - uses: goreleaser/goreleaser-action@v6
         with:
           version: "~> v2"

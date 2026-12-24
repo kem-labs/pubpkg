@@ -585,8 +585,10 @@ func TestUpstreamCache(t *testing.T) {
 	if res := e.call("POST", "/upstream/packages/path/refresh", e.admin, nil); res.status != 200 {
 		t.Errorf("refreshing straight after upstream came back: %d %s", res.status, res.raw)
 	}
-	if _, _, err := proxy.OpenArchive(t.Context(), "http", "1.0.0"); err != nil {
+	if again, _, err := proxy.OpenArchive(t.Context(), "http", "1.0.0"); err != nil {
 		t.Errorf("an evicted package is fetched again when asked for: %v", err)
+	} else {
+		again.Close()
 	}
 
 	// Only administrators.

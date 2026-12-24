@@ -56,7 +56,7 @@ func TestCommands(t *testing.T) {
 		{[]string{"serve", "--nope"}, 2, "", "flag provided but not defined"},
 		{[]string{"serve", "extra"}, 2, "", `unexpected argument "extra"`},
 		{[]string{"serve", "--addr", "4000"}, 2, "", "server.addr"},
-		{[]string{"serve", "--config", "/no/such/file.yaml"}, 2, "", "no such file"},
+		{[]string{"serve", "--config", "/no/such/file.yaml"}, 2, "", "config: open /no/such/file.yaml"},
 	}
 	for _, c := range cases {
 		var stdout, stderr bytes.Buffer
@@ -183,7 +183,9 @@ func TestServeReportsPortInUse(t *testing.T) {
 	})
 	var stdout, stderr bytes.Buffer
 	code := run(t.Context(), []string{"serve", "--addr", ln.Addr().String()}, nil, &stdout, &stderr, env, nil)
-	if code != 1 || !strings.Contains(stdout.String(), "address already in use") {
+	// How the system words it differs: "address already in use", or on
+	// Windows "Only one usage of each socket address".
+	if code != 1 || !strings.Contains(stdout.String(), `"msg":"listening"`) || !strings.Contains(stdout.String(), "bind: ") {
 		t.Errorf("exit code %d, stdout %q", code, stdout.String())
 	}
 }

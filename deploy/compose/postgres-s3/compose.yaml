@@ -1,11 +1,11 @@
-# pubpkg with PostgreSQL and S3-compatible storage (MinIO here), the setup for
+# pubpkg with PostgreSQL and S3-compatible storage, the setup for
 # running more than one pubpkg process. Copy .env.example to .env, change
 # every password in it, then:
 #
 #   docker compose up -d
 #   docker compose exec pubpkg pubpkg user create --email you@example.com --role admin --password-stdin
 #
-# In production, replace the postgres and minio services with the database
+# In production, replace the postgres and s3 services with the database
 # and object storage you already run and back up.
 services:
   pubpkg:
@@ -14,8 +14,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      bucket:
-        condition: service_completed_successfully
+      s3:
+        condition: service_started
     ports:
       - "127.0.0.1:4000:4000"
     environment:
@@ -23,11 +23,11 @@ services:
       PUBPKG_DATABASE_DRIVER: postgres
       PUBPKG_DATABASE_URL: postgres://pubpkg:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/pubpkg?sslmode=disable
       PUBPKG_STORAGE_DRIVER: s3
-      PUBPKG_STORAGE_S3_ENDPOINT: http://minio:9000
+      PUBPKG_STORAGE_S3_ENDPOINT: http://s3:7070
       PUBPKG_STORAGE_S3_BUCKET: pubpkg
       PUBPKG_STORAGE_S3_PATH_STYLE: "true"
-      PUBPKG_STORAGE_S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
-      PUBPKG_STORAGE_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+      PUBPKG_STORAGE_S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      PUBPKG_STORAGE_S3_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
       # Signed URLs send clients straight to storage. They need an address
       # for it that clients can reach, so they are off here; see
       # docs/storage.md.
@@ -49,34 +49,28 @@ services:
       timeout: 5s
       retries: 12
 
-  minio:
-    image: minio/minio
+  # Versity S3 Gateway: an S3-compatible server that keeps objects as files in
+  # a volume. A bucket is a directory there.
+  s3:
+    image: versity/versitygw:latest
     restart: unless-stopped
-    command: server /data
+    depends_on:
+      bucket:
+        condition: service_completed_successfully
+    command: ["posix", "/data"]
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+      ROOT_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      ROOT_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
     volumes:
-      - minio:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
+      - s3:/data
 
   # Creates the bucket once, then exits.
   bucket:
-    image: minio/mc
-    depends_on:
-      minio:
-        condition: service_healthy
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" && mc mb --ignore-existing local/pubpkg
+    image: busybox:stable
+    command: ["mkdir", "-p", "/data/pubpkg"]
+    volumes:
+      - s3:/data
 
 volumes:
   postgres:
-  minio:
+  s3:

@@ -107,6 +107,9 @@ func serverEnv(data string, settings map[string]string) []string {
 		"PUBPKG_DATABASE_PATH=" + filepath.Join(data, "pubpkg.db"),
 		"PUBPKG_STORAGE_PATH=" + filepath.Join(data, "blobs"),
 		"PUBPKG_LOG_FORMAT=json",
+		// For the programs the server starts itself, when it generates
+		// documentation.
+		"PATH=" + os.Getenv("PATH"),
 	}
 	if _, ok := settings["UPSTREAM_MODE"]; !ok {
 		env = append(env, "PUBPKG_UPSTREAM_MODE=off")

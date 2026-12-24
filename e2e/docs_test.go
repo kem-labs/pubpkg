@@ -452,3 +452,53 @@ func upload(t *testing.T, server, token string, archive []byte) (int, string) {
 	res, raw = do("GET", res.Header.Get("Location"), nil, "")
 	return res.StatusCode, string(raw)
 }
+
+// A package that needs the Flutter SDK is documented with the real flutter
+// and the dart that belongs to it. Its dependencies come from pub.dev
+// through this server.
+func TestFlutterPackageDocumentedOnTheServer(t *testing.T) {
+	flutterPath, err := exec.LookPath("flutter")
+	if err != nil {
+		t.Skip("flutter is not on the PATH")
+	}
+	dartPath, err := exec.LookPath("dart")
+	if err != nil {
+		t.Skip("dart is not on the PATH")
+	}
+	s := startServer(t, map[string]string{
+		"DOCS_GENERATE_ENABLED": "true", "DOCS_GENERATE_DART": dartPath, "DOCS_GENERATE_FLUTTER": flutterPath,
+		"UPSTREAM_MODE": "proxy",
+	})
+	token := s.token("publish")
+	widget := archivetest.Build(
+		archivetest.Entry{Name: "pubspec.yaml", Body: "name: e2e_gen_widget\nversion: 1.0.0\ndescription: A widget.\nenvironment:\n  sdk: ^3.0.0\n  flutter: \">=3.0.0\"\ndependencies:\n  flutter:\n    sdk: flutter\n"},
+		archivetest.Entry{Name: "README.md", Body: "# e2e_gen_widget\n"},
+		archivetest.Entry{Name: "CHANGELOG.md", Body: "## 1.0.0\n\n- Release.\n"},
+		archivetest.Entry{Name: "LICENSE", Body: "Test license.\n"},
+		archivetest.Entry{Name: "lib/e2e_gen_widget.dart", Body: "import 'package:flutter/widgets.dart';\n\n/// Shows a friendly word.\nclass Hello extends StatelessWidget {\n  /// Makes one.\n  const Hello({super.key});\n\n  @override\n  Widget build(BuildContext context) => const Text('hello', textDirection: TextDirection.ltr);\n}\n"},
+	)
+	if status, body := upload(t, s.url, token, widget); status != 200 {
+		t.Fatalf("publishing: %d %s", status, body)
+	}
+	deadline := time.Now().Add(8 * time.Minute)
+	for {
+		req, _ := http.NewRequest("GET", s.url+"/documentation/e2e_gen_widget/1.0.0/e2e_gen_widget/Hello-class.html", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode == 200 {
+			if !strings.Contains(string(raw), "Shows a friendly word") || !strings.Contains(string(raw), "StatelessWidget") {
+				t.Errorf("the page of the widget:\n%.800s", raw)
+			}
+			return
+		}
+		if logs := s.logs.String(); strings.Contains(logs, "generating documentation failed") || strings.Contains(logs, "documentation not generated") || time.Now().After(deadline) {
+			t.Fatalf("no documentation for the Flutter package:\n%s", withoutRequests(logs))
+		}
+		time.Sleep(2 * time.Second)
+	}
+}
