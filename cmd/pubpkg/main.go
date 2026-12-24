@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -432,23 +433,22 @@ func (c *cli) serve(ctx context.Context, args []string, onListen func(net.Addr))
 	}
 
 	// Work beside the server. It stops when the server does, however that
-	// comes about.
+	// comes about, and all of it is waited for: it uses the database and
+	// the storage, which are closed after it, and nothing may still be
+	// writing to them once the command has returned.
 	beside, stop := context.WithCancel(ctx)
-	go cleanUp(beside, reg, metaStore, logger)
+	var work sync.WaitGroup
+	work.Go(func() { cleanUp(beside, reg, metaStore, logger) })
 	if generator != nil {
 		generator.ServerURL = loopbackURL(ln.Addr())
-		go generator.Run(beside)
+		work.Go(func() { generator.Run(beside) })
 	}
 	// Download counts are written every few seconds, and once more when the
-	// server stops; that last write is waited for.
-	counted := make(chan struct{})
-	go func() {
-		defer close(counted)
-		downloads.Run(beside, 10*time.Second)
-	}()
+	// server stops.
+	work.Go(func() { downloads.Run(beside, 10*time.Second) })
 	defer func() {
 		stop()
-		<-counted
+		work.Wait()
 		// The server has stopped, so no more events will come; give those
 		// that are waiting a moment to be delivered.
 		hooks.Close(10 * time.Second)
@@ -472,11 +472,11 @@ func (c *cli) serve(ctx context.Context, args []string, onListen func(net.Addr))
 	// Versions published before this server read examples and licenses out
 	// of archives are read again, and the search index is brought up to
 	// date. The server answers meanwhile.
-	go func() {
+	work.Go(func() {
 		if err := index.Rebuild(beside); err != nil && beside.Err() == nil {
 			logger.Error("rebuilding the search index", "error", err)
 		}
-	}()
+	})
 
 	if err := server.Serve(ctx, ln, handler, cfg.Server.ShutdownTimeout, logger); err != nil {
 		return fail("server stopped", err)
