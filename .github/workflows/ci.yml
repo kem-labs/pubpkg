@@ -239,8 +239,10 @@ jobs:
           fi
           helm template pubpkg deploy/helm/pubpkg --set publicURL=https://pub.example.com > /dev/null
           helm template pubpkg deploy/helm/pubpkg --set publicURL=https://pub.example.com \
-            --set ingress.enabled=true --set metrics.serviceMonitor.enabled=true > /dev/null
+            --set ingress.enabled=true --set ingress.host=pub.example.com \
+            --set metrics.serviceMonitor.enabled=true > /dev/null
       - name: systemd unit is valid
+        if: ${{ !cancelled() }}
         run: |
           make build
           sudo install -m 0755 pubpkg /usr/local/bin/pubpkg
@@ -256,6 +258,7 @@ jobs:
           sudo journalctl -u pubpkg --no-pager | tail -40
           exit 1
       - name: Compose with SQLite comes up
+        if: ${{ !cancelled() }}
         working-directory: deploy/compose/sqlite
         run: |
           docker compose up -d --build
@@ -266,6 +269,7 @@ jobs:
           docker compose logs | tail -60
           exit 1
       - name: Compose with PostgreSQL and S3 storage comes up
+        if: ${{ !cancelled() }}
         working-directory: deploy/compose/postgres-s3
         run: |
           cp .env.example .env
