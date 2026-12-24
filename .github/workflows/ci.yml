@@ -284,3 +284,101 @@ jobs:
           docker compose ps
           docker compose logs | tail -80
           exit 1
+
+  signin:
+    name: Sign-in through a real identity provider (Dex)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          check-latest: true
+      - name: Start Dex with one user
+        run: |
+          mkdir -p "$RUNNER_TEMP/dex"
+          # The password of admin@example.com is "password", as in Dex's
+          # own example configuration.
+          cat > "$RUNNER_TEMP/dex/config.yaml" <<'YAML'
+          issuer: http://127.0.0.1:5556/dex
+          storage:
+            type: memory
+          web:
+            http: 0.0.0.0:5556
+          oauth2:
+            skipApprovalScreen: true
+          staticClients:
+            - id: pubpkg
+              name: pubpkg
+              secret: pubpkg-dex-secret
+              redirectURIs:
+                - http://localhost:4000/auth/oidc/callback
+          enablePasswordDB: true
+          staticPasswords:
+            - email: admin@example.com
+              hash: "$2a$10$2b2cU8CPhOTaGrs1HRQuAueS7JTT5ZHsHSzYiFPm1leZck7Mc8T4W"
+              username: admin
+              userID: 08a8684b-db88-4b73-90a9-3cd1661f5466
+          YAML
+          docker run -d --name dex -p 5556:5556 -v "$RUNNER_TEMP/dex/config.yaml:/etc/dex/config.yaml:ro" \
+            ghcr.io/dexidp/dex:latest dex serve /etc/dex/config.yaml
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5556/dex/.well-known/openid-configuration > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          docker logs dex
+          exit 1
+      - name: Start pubpkg with that provider
+        env:
+          PUBPKG_SERVER_ADDR: 127.0.0.1:4000
+          PUBPKG_SERVER_PUBLIC_URL: http://localhost:4000
+          PUBPKG_UPSTREAM_MODE: "off"
+          PUBPKG_AUTH_LOCAL_LOGIN: "false"
+          PUBPKG_AUTH_OIDC_ISSUER: http://127.0.0.1:5556/dex
+          PUBPKG_AUTH_OIDC_CLIENT_ID: pubpkg
+          PUBPKG_AUTH_OIDC_CLIENT_SECRET: pubpkg-dex-secret
+          PUBPKG_AUTH_ADMIN_EMAILS: admin@example.com
+        run: |
+          make build
+          mkdir -p "$RUNNER_TEMP/data"
+          export PUBPKG_DATABASE_PATH="$RUNNER_TEMP/data/pubpkg.db" PUBPKG_STORAGE_PATH="$RUNNER_TEMP/data/blobs"
+          echo "PUBPKG_DATABASE_PATH=$PUBPKG_DATABASE_PATH" >> "$GITHUB_ENV"
+          echo "PUBPKG_STORAGE_PATH=$PUBPKG_STORAGE_PATH" >> "$GITHUB_ENV"
+          ./pubpkg serve > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4000/readyz; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/server.log"
+          exit 1
+      - name: Sign in as a browser would
+        run: |
+          jar="$RUNNER_TEMP/cookies"
+          # pubpkg sends the browser to the provider...
+          provider=$(curl -sS -c "$jar" -o /dev/null -w '%{redirect_url}' http://localhost:4000/auth/oidc/login)
+          case "$provider" in http://127.0.0.1:5556/dex/auth*) ;; *) echo "sent to: $provider"; exit 1 ;; esac
+          # ...which shows its sign-in form...
+          form=$(curl -sS -L -c "$jar" -b "$jar" -o /dev/null -w '%{url_effective}' "$provider")
+          echo "form: ${form%%\?*}"
+          # ...and after the password sends the browser back with a code.
+          landed=$(curl -sS -L -c "$jar" -b "$jar" -o "$RUNNER_TEMP/landed.html" -w '%{url_effective}' \
+            --data-urlencode login=admin@example.com --data-urlencode password=password "$form")
+          echo "landed: ${landed%%\?*}"
+          curl -sS -b "$jar" -o "$RUNNER_TEMP/account.html" -w 'account page: %{http_code}\n' http://localhost:4000/account
+          grep -q 'admin@example.com' "$RUNNER_TEMP/account.html"
+          # The account exists, came from the provider, and is an
+          # administrator because of auth.admin_emails.
+          ./pubpkg user list | tee "$RUNNER_TEMP/users.txt"
+          grep 'admin@example.com' "$RUNNER_TEMP/users.txt" | grep -q admin
+          # A wrong password gets nobody in.
+          jar2="$RUNNER_TEMP/cookies2"
+          provider=$(curl -sS -c "$jar2" -o /dev/null -w '%{redirect_url}' http://localhost:4000/auth/oidc/login)
+          form=$(curl -sS -L -c "$jar2" -b "$jar2" -o /dev/null -w '%{url_effective}' "$provider")
+          curl -sS -L -c "$jar2" -b "$jar2" -o /dev/null --data-urlencode login=admin@example.com --data-urlencode password=wrong "$form"
+          code=$(curl -sS -b "$jar2" -o /dev/null -w '%{http_code}' http://localhost:4000/account)
+          if [ "$code" = 200 ]; then echo "signed in with a wrong password"; exit 1; fi
+      - name: Logs
+        if: always()
+        run: |
+          grep -v '"msg":"request"' "$RUNNER_TEMP/server.log" || true
+          docker logs dex 2>&1 | tail -30
