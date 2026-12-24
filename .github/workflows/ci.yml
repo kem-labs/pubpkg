@@ -233,8 +233,12 @@ jobs:
       - name: Helm chart lints and renders
         run: |
           helm lint deploy/helm/pubpkg
-          helm template pubpkg deploy/helm/pubpkg > /dev/null
-          helm template pubpkg deploy/helm/pubpkg \
+          # Without the public address the chart refuses, and says why.
+          if helm template pubpkg deploy/helm/pubpkg > /dev/null 2>&1; then
+            echo "the chart rendered without publicURL"; exit 1
+          fi
+          helm template pubpkg deploy/helm/pubpkg --set publicURL=https://pub.example.com > /dev/null
+          helm template pubpkg deploy/helm/pubpkg --set publicURL=https://pub.example.com \
             --set ingress.enabled=true --set metrics.serviceMonitor.enabled=true > /dev/null
       - name: systemd unit is valid
         run: |

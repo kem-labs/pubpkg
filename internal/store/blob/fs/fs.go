@@ -9,6 +9,8 @@ import (
 	iofs "io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"time"
 
 	"github.com/kem-labs/pubpkg/internal/store/blob"
 )
@@ -74,10 +76,26 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader) (_ blob.Info, 
 	if err = os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
 		return blob.Info{}, fmt.Errorf("blob/fs: %w", err)
 	}
-	if err = os.Rename(tmp.Name(), dst); err != nil {
+	if err = replace(tmp.Name(), dst); err != nil {
 		return blob.Info{}, fmt.Errorf("blob/fs: %w", err)
 	}
 	return s.Stat(ctx, key)
+}
+
+// replace renames a finished file into place. On Windows a rename is
+// refused while another one onto the same name is under way or the file
+// there is open, which passes in a moment, so it is tried again for a
+// while; elsewhere a rename replaces the file whatever else goes on.
+func replace(from, to string) error {
+	err := os.Rename(from, to)
+	if runtime.GOOS != "windows" {
+		return err
+	}
+	for wait := time.Millisecond; err != nil && errors.Is(err, iofs.ErrPermission) && wait < time.Second; wait *= 2 {
+		time.Sleep(wait)
+		err = os.Rename(from, to)
+	}
+	return err
 }
 
 // Open returns the file for key.
