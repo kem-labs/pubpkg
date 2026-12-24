@@ -83,12 +83,17 @@ jobs:
         run: go test -race -count=1 -v -run 'Postgres|Real' ./internal/store/...
 
   e2e:
-    name: End to end (dart ${{ matrix.sdk }})
-    runs-on: ubuntu-latest
+    name: End to end (${{ matrix.os }}, dart ${{ matrix.sdk }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         sdk: [stable, beta]
+        include:
+          # Without nginx and Caddy: those scenarios are skipped there.
+          - os: windows-latest
+            sdk: stable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -98,10 +103,13 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: ${{ matrix.sdk }}
-      - name: Install nginx
-        run: sudo apt-get update && sudo apt-get install -y nginx
-      - name: Publish and install with the real client, nginx and Melos
-        run: make e2e
+      - name: Install nginx and Caddy
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y nginx
+          go install github.com/caddyserver/caddy/v2/cmd/caddy@latest
+      - name: Publish and install with the real client, nginx, Caddy and Melos
+        run: go test -tags e2e -count=1 -timeout 30m ./e2e
 
   lint:
     name: Lint
@@ -284,6 +292,47 @@ jobs:
           docker compose ps
           docker compose logs | tail -80
           exit 1
+
+  cluster:
+    name: Helm chart on a cluster (kind)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image and put it in a cluster
+        run: |
+          docker build -t pubpkg:ci .
+          kind create cluster --wait 120s
+          kind load docker-image pubpkg:ci
+      - name: Install the chart
+        run: |
+          helm install pubpkg deploy/helm/pubpkg --wait --timeout 180s \
+            --set image.repository=pubpkg --set image.tag=ci \
+            --set publicURL=http://localhost:4000 --set persistence.size=1Gi \
+            --set-string env.PUBPKG_UPSTREAM_MODE=off
+          kubectl get pods,svc,pvc
+      - name: Create a user and a token in the pod, and use the server through the service
+        run: |
+          pod=$(kubectl get pods -l app.kubernetes.io/name=pubpkg -o jsonpath='{.items[0].metadata.name}')
+          kubectl exec "$pod" -- pubpkg user create --email ci@example.com --name CI --role admin
+          token=$(kubectl exec "$pod" -- pubpkg token create --name ci --owner ci@example.com --scope read)
+          kubectl port-forward svc/pubpkg 4000:80 > /dev/null 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4000/readyz; then break; fi
+            sleep 1
+          done
+          curl -fsS -H "Authorization: Bearer $token" http://localhost:4000/api/v1/me | grep -q ci@example.com
+          curl -sS -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $token" http://localhost:4000/api/packages/nothing_here | grep -q 404
+      - name: The data outlives the pod
+        run: |
+          kubectl delete pod -l app.kubernetes.io/name=pubpkg --wait
+          kubectl rollout status deployment/pubpkg --timeout 120s
+          pod=$(kubectl get pods -l app.kubernetes.io/name=pubpkg -o jsonpath='{.items[0].metadata.name}')
+          kubectl exec "$pod" -- pubpkg user list | grep -q ci@example.com
+      - name: What the cluster says
+        if: always()
+        run: |
+          kubectl describe pods -l app.kubernetes.io/name=pubpkg | tail -40
+          kubectl logs -l app.kubernetes.io/name=pubpkg --tail 40 | grep -v '"msg":"request"' || true
 
   signin:
     name: Sign-in through a real identity provider (Dex)

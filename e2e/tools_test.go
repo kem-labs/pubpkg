@@ -289,3 +289,71 @@ func TestMelos(t *testing.T) {
 		wantOutput(t, "melos without a token", out, "401", "dart pub token add "+s.url)
 	})
 }
+
+// startCaddy runs a real Caddy on port with the given site body.
+func startCaddy(t *testing.T, port int, site string) {
+	t.Helper()
+	caddy, err := exec.LookPath("caddy")
+	if err != nil {
+		t.Skip("the caddy command was not found")
+	}
+	dir := t.TempDir()
+	// The guide's site address is a host name, for which Caddy obtains a
+	// certificate; here it is a plain address on this machine.
+	conf := fmt.Sprintf("{\n    admin off\n    auto_https off\n}\n\nhttp://127.0.0.1:%d {\n%s\n}\n", port, site)
+	confPath := filepath.Join(dir, "Caddyfile")
+	if err := os.WriteFile(confPath, []byte(conf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(ctx, caddy, "run", "--config", confPath, "--adapter", "caddyfile")
+	cmd.Dir = dir
+	// Caddy keeps its state under these; not in the home of whoever runs the tests.
+	cmd.Env = append(os.Environ(), "XDG_DATA_HOME="+filepath.Join(dir, "data"), "XDG_CONFIG_HOME="+filepath.Join(dir, "config"), "HOME="+dir)
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = 5 * time.Second
+	out := &lockedBuffer{}
+	cmd.Stdout, cmd.Stderr = out, out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cancel()
+		cmd.Wait()
+		if t.Failed() {
+			t.Logf("Caddy configuration:\n%s\nCaddy output:\n%s", conf, out.String())
+		}
+	})
+
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), time.Second)
+		if err == nil {
+			conn.Close()
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Caddy did not start: %v\n%s", err, out.String())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// The configuration of docs/reverse-proxy.md: Caddy in front, the public
+// address in server.public_url.
+func TestCaddyWithPublicURL(t *testing.T) {
+	port := freePort(t)
+	hosted := fmt.Sprintf("http://127.0.0.1:%d", port)
+	s := startServer(t, map[string]string{"SERVER_PUBLIC_URL": hosted})
+	startCaddy(t, port, "    reverse_proxy "+strings.TrimPrefix(s.url, "http://"))
+
+	publishAndInstallThrough(t, hosted, s)
+
+	dev := newClient(t)
+	dev.addToken(hosted, s.token("publish"))
+	out, code := dev.publish(dev.writePackage("e2e_medium", "1.0.0", hosted, map[string]string{"lib/data.dart": incompressible(600_000)}))
+	if code != 0 || !strings.Contains(out, "Successfully uploaded e2e_medium version 1.0.0") {
+		t.Errorf("publishing a medium package through Caddy: exit %d\n%s", code, out)
+	}
+}
