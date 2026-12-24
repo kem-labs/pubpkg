@@ -49,7 +49,7 @@ storage:
 
 ## An S3-compatible bucket
 
-Amazon S3, MinIO, Ceph, Cloudflare R2, Google Cloud Storage in its S3 mode, and others.
+Amazon S3, MinIO, Ceph, Cloudflare R2, Google Cloud Storage in its S3 mode, and others. It is tested with MinIO and with Versity S3 Gateway.
 
 ```yaml
 storage:
