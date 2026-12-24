@@ -28,12 +28,23 @@ func freePort(t *testing.T) int {
 	return ln.Addr().(*net.TCPAddr).Port
 }
 
+// without skips a test that needs a tool this machine lacks. Where every
+// tool is meant to be there (PUBPKG_E2E_ALL_TOOLS, set in CI), it fails
+// the test instead, so that a missing tool cannot pass for a passing test.
+func without(t *testing.T, why string) {
+	t.Helper()
+	if os.Getenv("PUBPKG_E2E_ALL_TOOLS") != "" {
+		t.Fatal(why)
+	}
+	t.Skip(why)
+}
+
 // startNginx runs a real nginx on port with the given server block body.
 func startNginx(t *testing.T, port int, serverBlock string) {
 	t.Helper()
 	nginx, err := exec.LookPath("nginx")
 	if err != nil {
-		t.Skip("the nginx command was not found")
+		without(t, "the nginx command was not found")
 	}
 	dir := t.TempDir()
 	conf := fmt.Sprintf(`worker_processes 1;
@@ -295,7 +306,7 @@ func startCaddy(t *testing.T, port int, site string) {
 	t.Helper()
 	caddy, err := exec.LookPath("caddy")
 	if err != nil {
-		t.Skip("the caddy command was not found")
+		without(t, "the caddy command was not found")
 	}
 	dir := t.TempDir()
 	// The guide's site address is a host name, for which Caddy obtains a

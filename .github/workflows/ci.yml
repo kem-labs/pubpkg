@@ -19,7 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS on Intel: jobs for GitHub's arm64 macOS runners waited in
+        # the queue until they were cancelled.
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
         go: [stable]
         include:
           # The oldest Go that go.mod allows.
@@ -103,12 +105,18 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: ${{ matrix.sdk }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Install nginx and Caddy
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y nginx
           go install github.com/caddyserver/caddy/v2/cmd/caddy@latest
-      - name: Publish and install with the real client, nginx, Caddy and Melos
+          # Every tool is here (Chrome comes with the runner), so a test
+          # that cannot find one fails instead of being skipped.
+          echo "PUBPKG_E2E_ALL_TOOLS=1" >> "$GITHUB_ENV"
+      - name: Publish and install with the real client, nginx, Caddy, Melos and a browser
         run: go test -tags e2e -count=1 -timeout 30m ./e2e
 
   lint:

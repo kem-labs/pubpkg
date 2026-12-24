@@ -136,6 +136,9 @@ type browser struct {
 	t *testing.T
 	e *env
 	c *http.Client
+	// The Referrer-Policy of the page last shown, which decides what a
+	// browser says of where a form comes from.
+	policy string
 }
 
 func (e *env) browser() *browser {
@@ -154,12 +157,24 @@ type page struct {
 
 func (b *browser) send(req *http.Request) page {
 	b.t.Helper()
+	// As browsers do: a form is sent with its page's origin, or with
+	// "null" if that page asked for no referrer at all.
+	if req.Method != "GET" && req.Method != "HEAD" && req.Header.Get("Origin") == "" {
+		origin := req.URL.Scheme + "://" + req.URL.Host
+		if b.policy == "no-referrer" {
+			origin = "null"
+		}
+		req.Header.Set("Origin", origin)
+	}
 	res, err := b.c.Do(req)
 	if err != nil {
 		b.t.Fatal(err)
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(res.Body)
+	if strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
+		b.policy = res.Header.Get("Referrer-Policy")
+	}
 	return page{status: res.StatusCode, header: res.Header, body: string(body), location: res.Header.Get("Location")}
 }
 
@@ -246,6 +261,9 @@ func TestSignInCreateTokenSignOut(t *testing.T) {
 			}
 			if csp := login.header.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") || !strings.Contains(csp, "frame-ancestors 'none'") {
 				t.Errorf("Content-Security-Policy = %q", csp)
+			}
+			if login.header.Get("Referrer-Policy") != "same-origin" {
+				t.Errorf("Referrer-Policy = %q", login.header.Get("Referrer-Policy"))
 			}
 			if login.header.Get("Cache-Control") != "no-store" {
 				t.Errorf("Cache-Control = %q", login.header.Get("Cache-Control"))

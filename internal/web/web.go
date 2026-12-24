@@ -187,7 +187,10 @@ func secure(rw http.ResponseWriter) {
 		"default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' https: http:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
-	h.Set("Referrer-Policy", "no-referrer")
+	// Other sites are told nothing of where a visitor comes from. Not
+	// "no-referrer": with it a browser sends its own site's forms with
+	// "Origin: null", which the check on those forms rightly refuses.
+	h.Set("Referrer-Policy", "same-origin")
 }
 
 // ---- rendering ----
