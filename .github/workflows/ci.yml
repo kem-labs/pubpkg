@@ -248,6 +248,9 @@ jobs:
           sudo install -m 0755 pubpkg /usr/local/bin/pubpkg
           sudo useradd --system --home /var/lib/pubpkg --create-home pubpkg
           sudo cp deploy/systemd/pubpkg.service /etc/systemd/system/pubpkg.service
+          # The unit reads /etc/pubpkg/pubpkg.yaml; the example file is a
+          # complete configuration, so this checks that it loads as well.
+          sudo install -D -m 0644 pubpkg.example.yaml /etc/pubpkg/pubpkg.yaml
           sudo systemd-analyze verify /etc/systemd/system/pubpkg.service
           sudo systemctl daemon-reload
           sudo systemctl start pubpkg
